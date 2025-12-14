@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mermaid Live Viewer</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <script src="./scripts/mermaid.min.js"></script>
+
+    <script>
+        /* --- Mermaid Initialization --- */
+        mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "loose",
+            theme: "default"
+        });
+
+        const STORAGE_KEY = "mermaid_liveviewer_text";
+        const DARK_KEY = "mermaid_liveviewer_darkmode";
+        let renderTimer = null;
+        const RENDER_DELAY = 1250;
+
+        function scheduleRender() {
+            clearTimeout(renderTimer);
+            renderTimer = setTimeout(renderDiagram, RENDER_DELAY);
+        }
+
+        async function renderDiagram() {
+            const code = document.getElementById("mmdInput").value;
+            const preview = document.getElementById("mmdPreview");
+
+            try {
+                const { svg } = await mermaid.render("generatedDiagram", code);
+                preview.innerHTML = svg;
+            } catch (e) {
+                preview.innerHTML = `<pre class="error">Mermaid Error:\n${e}</pre>`;
+            }
+        }
+
+        function saveToLocal() {
+            const text = document.getElementById("mmdInput").value;
+            localStorage.setItem(STORAGE_KEY, text);
+        }
+
+        function loadFromLocal() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            document.getElementById("mmdInput").value =
+                saved && saved.trim().length > 0
+                    ? saved
+                    : `graph TD
+    A[Start] --> B{Decision}
+    B -->|Yes| C[Do Something]
+    B -->|No| D[Stop]`;
+        }
+
+        function togglePanel() {
+            const left = document.getElementById("leftPanel");
+            const divider = document.getElementById("divider");
+            const btn = document.getElementById("collapseBtn");
+
+            left.classList.toggle("collapsed");
+
+            if (left.classList.contains("collapsed")) {
+                btn.textContent = ">";
+                divider.style.display = "none"; // hide divider
+            } else {
+                btn.textContent = "<";
+                divider.style.display = "block"; // show divider
+            }
+        }
+
+        function toggleDarkMode() {
+            const enabled = document.getElementById("darkToggle").checked;
+            document.body.classList.toggle("dark", enabled);
+            localStorage.setItem(DARK_KEY, enabled ? "1" : "0");
+        }
+
+        function loadDarkMode() {
+            const saved = localStorage.getItem(DARK_KEY);
+            if (saved === "1") {
+                document.body.classList.add("dark");
+                document.getElementById("darkToggle").checked = true;
+            }
+        }
+
+        /* --- Utility: inline text styles --- */
+        function inlineSVGTextStyles(originalSvg, clonedSvg) {
+            const origTextNodes = originalSvg.querySelectorAll('text, tspan');
+            const cloneTextNodes = clonedSvg.querySelectorAll('text, tspan');
+            const styleProps = [
+                'font-family', 'font-size', 'font-weight', 'font-style', 'fill', 'stroke', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'word-spacing'
+            ];
+            for (let i = 0; i < origTextNodes.length; i++) {
+                const o = origTextNodes[i];
+                const c = cloneTextNodes[i];
+                if (!c) continue;
+                const styles = window.getComputedStyle(o);
+                const props = [];
+                for (const p of styleProps) {
+                    const val = styles.getPropertyValue(p);
+                    if (val) {
+                        props.push(`${p}: ${val}`);
+                        if (p === 'fill') c.setAttribute('fill', val);
+                        if (p === 'stroke') c.setAttribute('stroke', val);
+                        if (p === 'font-family') c.setAttribute('font-family', val);
+                        if (p === 'font-size') c.setAttribute('font-size', val);
+                        if (p === 'font-weight') c.setAttribute('font-weight', val);
+                        if (p === 'font-style') c.setAttribute('font-style', val);
+                    }
+                }
+                if (props.length > 0) {
+                    const old = c.getAttribute('style') || '';
+                    const newStyle = old + (old && old.trim().slice(-1) !== ';' ? ';' : '') + props.join('; ');
+                    c.setAttribute('style', newStyle);
+                }
+            }
+        }
+
+        // Handle font file selection: read as data URL and store mime + base64
+        
+
+        /* --- SVG Export --- */
+        async function exportSVG() {
+            const preview = document.getElementById("mmdPreview");
+            // Ensure the preview is up-to-date first
+            try {
+                await renderDiagram();
+            } catch (e) {
+                // rendering failed – still try to proceed, so user sees a helpful error
+            }
+
+            const svgEl = preview.querySelector("svg");
+            if (!svgEl) {
+                preview.innerHTML = `<pre class="error">No diagram available to export</pre>`;
+                return;
+            }
+
+                // Clone to avoid mutating live DOM
+                const clone = svgEl.cloneNode(true);
+            if (!clone.getAttribute("xmlns")) {
+                clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            }
+            if (!clone.getAttribute("xmlns:xlink")) {
+                clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+            }
+            if (!clone.getAttribute('version')) clone.setAttribute('version', '1.1');
+
+            // Inline computed styles for text nodes (and tspan) for better compatibility with apps like PowerPoint
+            function inlineComputedStyles(originalSvg, clonedSvg) {
+                const origTextNodes = originalSvg.querySelectorAll('text, tspan');
+                const cloneTextNodes = clonedSvg.querySelectorAll('text, tspan');
+                const styleProps = [
+                    'font-family', 'font-size', 'font-weight', 'font-style', 'fill', 'stroke', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'word-spacing'
+                ];
+                for (let i = 0; i < origTextNodes.length; i++) {
+                    const o = origTextNodes[i];
+                    const c = cloneTextNodes[i];
+                    if (!c) continue;
+                    const styles = window.getComputedStyle(o);
+                    const props = [];
+                    for (const p of styleProps) {
+                        // get the JS property name for getComputedStyle
+                        const val = styles.getPropertyValue(p);
+                        if (val) {
+                            props.push(`${p}: ${val}`);
+                            // Some apps prefer attributes instead of style; set both when appropriate
+                            if (p === 'fill') c.setAttribute('fill', val);
+                            if (p === 'stroke') c.setAttribute('stroke', val);
+                            if (p === 'font-family') c.setAttribute('font-family', val);
+                            if (p === 'font-size') c.setAttribute('font-size', val);
+                            if (p === 'font-weight') c.setAttribute('font-weight', val);
+                            if (p === 'font-style') c.setAttribute('font-style', val);
+                        }
+                    }
+                    if (props.length > 0) {
+                        // preserve existing inline style and add these inline styles
+                        const old = c.getAttribute('style') || '';
+                        const newStyle = old + (old && old.trim().slice(-1) !== ';' ? ';' : '') + props.join('; ');
+                        c.setAttribute('style', newStyle);
+                    }
+                }
+            }
+
+            inlineSVGTextStyles(svgEl, clone);
+
+            // Add metadata block for better interchangeability
+            const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
+            const metaText = document.createTextNode(`Exported from Mermaid Live Viewer on ${new Date().toISOString()} by ${navigator.userAgent}`);
+            metadata.appendChild(metaText);
+            // preferrably add at the beginning
+            const firstChild = clone.firstChild;
+            if (firstChild) clone.insertBefore(metadata, firstChild);
+            else clone.appendChild(metadata);
+
+            // Ensure width/height/viewBox attributes to help target apps
+            if (!clone.getAttribute('width') && svgEl.getAttribute('width')) clone.setAttribute('width', svgEl.getAttribute('width'));
+            if (!clone.getAttribute('height') && svgEl.getAttribute('height')) clone.setAttribute('height', svgEl.getAttribute('height'));
+            if (!clone.getAttribute('viewBox') && svgEl.getAttribute('viewBox')) clone.setAttribute('viewBox', svgEl.getAttribute('viewBox'));
+
+                const serializer = new XMLSerializer();
+                const svgContent = serializer.serializeToString(clone);
+            // Add xml prolog for compatibility
+            const svgString = `<?xml version="1.0" encoding="UTF-8"?>\n${svgContent}`;
+
+            const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "diagram.svg";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            // release url shortly after click
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        /* --- PNG Export --- */
+        async function exportPNG() {
+            const preview = document.getElementById("mmdPreview");
+            try {
+                await renderDiagram();
+            } catch (e) {
+                // rendering failed – still try to proceed
+            }
+
+            const svgEl = preview.querySelector("svg");
+            if (!svgEl) {
+                preview.innerHTML = `<pre class="error">No diagram available to export</pre>`;
+                return;
+            }
+
+            // clone and wrap with background to preserve appearance
+            const clone = svgEl.cloneNode(true);
+            if (!clone.getAttribute("xmlns")) {
+                clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            }
+
+            // Determine dimensions
+            let width = parseFloat(svgEl.getAttribute("width") || 0);
+            let height = parseFloat(svgEl.getAttribute("height") || 0);
+            const viewBox = svgEl.getAttribute("viewBox");
+            if ((!width || !height) && viewBox) {
+                const parts = viewBox.split(/\s+/).map(Number);
+                if (parts.length === 4) {
+                    width = parts[2];
+                    height = parts[3];
+                }
+            }
+
+            if (!width || !height) {
+                const rect = svgEl.getBoundingClientRect();
+                width = rect.width || 800;
+                height = rect.height || 600;
+            }
+
+            const wrapper = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            wrapper.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            wrapper.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+            wrapper.setAttribute('version', '1.1');
+            wrapper.setAttribute("width", width);
+            wrapper.setAttribute("height", height);
+            wrapper.setAttribute("viewBox", viewBox || `0 0 ${width} ${height}`);
+
+            // Keep background consistent with dark mode
+            const bgColor = document.body.classList.contains('dark') ? '#1e1e1e' : '#ffffff';
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("width", "100%");
+            rect.setAttribute("height", "100%");
+            rect.setAttribute("fill", bgColor);
+            wrapper.appendChild(rect);
+            wrapper.appendChild(clone);
+
+            // inline styles into clone (based on original svgEl) so text is not dependent on external styles
+            inlineSVGTextStyles(svgEl, clone);
+
+            // Add metadata
+            const metaPng = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
+            const metaPngText = document.createTextNode(`Exported as PNG from Mermaid Live Viewer on ${new Date().toISOString()} by ${navigator.userAgent}`);
+            metaPng.appendChild(metaPngText);
+            wrapper.insertBefore(metaPng, wrapper.firstChild);
+
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(wrapper);
+
+            const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<?xml version="1.0" encoding="utf-8"?>\n${svgString}`);
+            const image = new Image();
+            image.crossOrigin = 'anonymous';
+            image.onload = () => {
+                const canvas = document.createElement('canvas');
+                const scale = window.devicePixelRatio || 1;
+                canvas.width = Math.round(width * scale);
+                canvas.height = Math.round(height * scale);
+                canvas.style.width = `${width}px`;
+                canvas.style.height = `${height}px`;
+                const ctx = canvas.getContext('2d');
+                if (scale !== 1) ctx.scale(scale, scale);
+                ctx.drawImage(image, 0, 0, width, height);
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        preview.innerHTML = `<pre class="error">Failed to create PNG</pre>`;
+                        return;
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'diagram.png';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }, 'image/png');
+            };
+            image.onerror = () => {
+                preview.innerHTML = `<pre class="error">Failed to convert SVG to PNG</pre>`;
+            };
+            image.src = encoded;
+        }
+
+        window.onload = () => {
+            loadFromLocal();
+            loadDarkMode();
+            renderDiagram();
+
+            const input = document.getElementById("mmdInput");
+            input.addEventListener("input", () => {
+                saveToLocal();
+                scheduleRender();
+            });
+        };
+    </script>
+</head>
+
+<body>
+
+<div id="container">
+
+    <!-- LEFT PANEL -->
+    <div id="leftPanel">
+        <button id="collapseBtn" onclick="togglePanel()"><</button>
+
+        <textarea id="mmdInput"></textarea>
+
+        <div id="bottomBar">
+            <div id="leftControls">
+                <label>
+                    Dark Mode:
+                    <input type="checkbox" id="darkToggle" onclick="toggleDarkMode()">
+                </label>
+                <button id="exportSvg" onclick="exportSVG()" title="Export current diagram as an SVG file">Export SVG</button>
+                <button id="exportPng" onclick="exportPNG()" title="Export current diagram as a PNG file">Export PNG</button>
+            </div>
+
+            <button id="manualRender" onclick="renderDiagram()">Render</button>
+        </div>
+    </div>
+
+    <!-- DIVIDER (visible only when expanded) -->
+    <div id="divider"></div>
+
+    <!-- RIGHT PANEL -->
+    <div id="rightPanel">
+        <div id="mmdPreview"></div>
+    </div>
+
+</div>
+
+</body>
+</html>
