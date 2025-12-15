@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SysML v2 Webtool</title>
+    <link rel="stylesheet" href="./css/app-style.css">
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+</head>
+<body>
+
+    <div id="header">
+        <div class="brand">SysML v2 Webtool <span>v0.5</span></div>
+        <div class="actions">
+            <button class="btn-primary" onclick="openAddMenu()">+ Add Object</button>
+            <button class="btn-icon" onclick="openGlobalSettings()" title="Global Settings">
+                &#9881;
+            </button>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('edit')">Edit Graph</button>
+            <button class="tab-btn" onclick="switchTab('list')">Object List</button>
+            <button class="tab-btn" onclick="switchTab('views')">Views / Data</button>
+        </div>
+        <div class="layout-toggle">
+            <span class="toggle-label">TD</span>
+            <label class="switch">
+                <input type="checkbox" id="layoutSwitch" onchange="toggleLayout()">
+                <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">LR</span>
+        </div>
+    </div>
+
+    <div id="container">
+        
+        <div id="tab-edit" class="tab-content active">
+            <div id="diagram-wrapper">
+                <div id="mermaid-view" class="mermaid"></div>
+                <div class="overlay-help">
+                    Double-click nodes to edit settings.
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-list" class="tab-content">
+            <div class="panel-full">
+                <h3>Graph Objects</h3>
+                <div class="table-container">
+                    <table id="objectTable">
+                        <thead>
+                            <tr>
+                                <th>Kind</th>
+                                <th>Name / Label</th>
+                                <th>Details / Relation</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="objectTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-views" class="tab-content">
+            <div class="panel-full">
+                <h3>View Configuration</h3>
+                <p>Select a lens to filter the graph. Hover over the ℹ️ icon for filter details.</p>
+                
+                <div class="view-cards">
+                    <div class="view-card active" onclick="changeView('general', this)">
+                        <div class="card-header">
+                            <h4>General View</h4>
+                            <span class="info-tooltip" data-tooltip="Renders all nodes/edges as generic boxes. No SysML stereotyping.">ℹ️</span>
+                        </div>
+                        <p>Complete graph, agnostic rendering.</p>
+                    </div>
+
+                    <div class="view-card" onclick="changeView('structure', this)">
+                        <div class="card-header">
+                            <h4>Structural</h4>
+                            <span class="info-tooltip" data-tooltip="Includes: Packages, Blocks, Parts, Interfaces. Edges: Composition, Specialization.">ℹ️</span>
+                        </div>
+                        <p>Decomposition and hierarchies.</p>
+                    </div>
+
+                    <div class="view-card" onclick="changeView('requirements', this)">
+                        <div class="card-header">
+                            <h4>Requirements</h4>
+                            <span class="info-tooltip" data-tooltip="Includes: Requirements + Context (Blocks/Parts). Edges: Satisfy, Verify.">ℹ️</span>
+                        </div>
+                        <p>Traceability and verification.</p>
+                    </div>
+
+                    <div class="view-card" onclick="changeView('behavior', this)">
+                        <div class="card-header">
+                            <h4>Behavior</h4>
+                            <span class="info-tooltip" data-tooltip="Includes: Actions, States + Context (Parts). Edges: Flows, Performances.">ℹ️</span>
+                        </div>
+                        <p>Flows, states, and allocation.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="addMenuModal" class="modal-overlay" style="display: none;">
+        <div class="modal small">
+            <div class="modal-header">
+                <h3>Add New Object</h3>
+                <span class="close-btn" onclick="closeModal('addMenuModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="add-options">
+                    <button class="btn-option" onclick="processAdd('node')">
+                        <span class="icon">⬜</span>
+                        <div class="text"><strong>Node / Element</strong><small>Block, Requirement, Action...</small></div>
+                    </button>
+                    <button class="btn-option" onclick="processAdd('edge')">
+                        <span class="icon">➔</span>
+                        <div class="text"><strong>Edge / Relationship</strong><small>Connects, Satisfies...</small></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>System Actions</h3>
+                <span class="close-btn" onclick="closeModal('settingsModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="settings-grid">
+                    <button class="btn-secondary" onclick="exportJSON()">Export JSON</button>
+                    <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">Import JSON</button>
+                    <input type="file" id="fileInput" accept=".json" style="display: none;" onchange="importJSON(this)">
+                </div>
+                <div class="settings-grid">
+                    <button class="btn-primary" onclick="generateSysML()">Export SysML v2</button>
+                    <button class="btn-danger" onclick="clearGraph()">Hard Reset</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="objectModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="objModalTitle">Edit Object</h3>
+                <span class="close-btn" onclick="closeModal('objectModal')">&times;</span>
+            </div>
+            
+            <div class="modal-body">
+                <input type="hidden" id="objId">
+                <input type="hidden" id="objKind"> 
+
+                <div class="form-group">
+                    <label id="lblName">Name</label>
+                    <input type="text" id="objName" placeholder="Name or Label">
+                </div>
+
+                <div id="edgeConfigSection" class="form-group" style="display:none; background:#f9f9f9; padding:10px; border:1px solid #eee;">
+                    <label><strong>Endpoints</strong></label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select id="edgeSourceSelect"></select>
+                        <span>&rarr;</span>
+                        <select id="edgeTargetSelect"></select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Tags / Stereotypes (SysML v2)</label>
+                    <div id="schemaTagsContainer" class="checkbox-grid"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer split-footer">
+                <div class="nav-controls">
+                    <button class="btn-secondary" onclick="navigateModal(-1)">&lt;</button>
+                    <button class="btn-secondary" onclick="navigateModal(1)">&gt;</button>
+                </div>
+                <div class="action-controls">
+                    <button class="btn-danger" onclick="deleteCurrentObject()">Delete</button>
+                    <button class="btn-primary" onclick="saveObjectChanges()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="sysmlModal" class="modal-overlay" style="display: none;">
+        <div class="modal large">
+            <div class="modal-header">
+                <h3>SysML v2 Output</h3>
+                <span class="close-btn" onclick="closeModal('sysmlModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <textarea id="sysmlOutput" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-primary" onclick="copySysML()">Copy</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./scripts/app.js"></script>
+</body>
+</html>

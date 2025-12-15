@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Architecture Tool</title>
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <!-- Top Bar -->
+    <div id="topBar">
+        <h1>Enterprise Architecture Tool</h1>
+        <button id="settingsBtn" class="icon-btn" title="Settings, Import/Export, Help">⚙</button>
+    </div>
+
+    <!-- Tabs -->
+    <div id="tabBar">
+        <button class="tab active" data-tab="canvas">Canvas</button>
+        <button class="tab" data-tab="views">Views</button>
+        <button class="tab" data-tab="listing">Object Listing</button>
+    </div>
+
+    <!-- Tab Content -->
+    <div id="tabContent">
+        <!-- Canvas Tab -->
+        <div id="canvasTab" class="tab-pane active">
+            <div id="mermaidCanvas"></div>
+        </div>
+
+        <!-- Views Tab -->
+        <div id="viewsTab" class="tab-pane">
+            <h2>Views (Coming in Sprint 3)</h2>
+            <p>Select predefined views based on DoDAF/UAF/Mission Engineering filters.</p>
+        </div>
+
+        <!-- Object Listing Tab -->
+        <div id="listingTab" class="tab-pane">
+            <h2>Object Listing</h2>
+            <table id="objectTable">
+                <thead>
+                    <tr>
+                        <th>Label</th>
+                        <th>Type</th>
+                        <th>UUID</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="objectTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                <button class="close-btn">×</button>
+            </div>
+            <div class="modal-body">
+                <h3>Help</h3>
+                <ul>
+                    <li><strong>Double-click canvas</strong>: Add new node</li>
+                    <li><strong>Double-click node</strong>: Edit node settings</li>
+                    <li><strong>Double-click edge label</strong>: Edit edge settings</li>
+                    <li><strong>Auto-save</strong>: Changes saved automatically</li>
+                </ul>
+                <hr>
+                <h3>Data Management</h3>
+                <button id="exportBtn">Export JSON</button>
+                <button id="importBtn">Import JSON</button>
+                <input type="file" id="importFile" accept=".json" style="display:none;">
+            </div>
+        </div>
+    </div>
+
+    <!-- Node Settings Modal -->
+    <div id="nodeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Node Settings</h2>
+                <div class="nav-controls">
+                    <button id="nodePrev" class="nav-btn" title="Previous object">&lt;</button>
+                    <button id="nodeNext" class="nav-btn" title="Next object">&gt;</button>
+                    <button class="close-btn">×</button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label title="Human-readable name">Label:</label>
+                    <input type="text" id="nodeLabel" placeholder="Node name">
+                </div>
+                <div class="form-group">
+                    <label title="Optional description">Description:</label>
+                    <textarea id="nodeDescription" placeholder="Optional description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label title="Node color">Color:</label>
+                    <input type="color" id="nodeColor" value="#4A90E2">
+                </div>
+                
+                <hr>
+                <h3>Link To</h3>
+                <div class="form-group">
+                    <label title="Create edge to another node">Target Node:</label>
+                    <select id="linkToSelect">
+                        <option value="">-- Select node to link --</option>
+                    </select>
+                    <button id="createLinkBtn">Create Link</button>
+                </div>
+                
+                <hr>
+                <h3>Shape</h3>
+                <div class="form-group radio-group">
+                    <label><input type="radio" name="shape" value="rectangle" checked> Rectangle</label>
+                    <label><input type="radio" name="shape" value="rounded"> Rounded</label>
+                    <label><input type="radio" name="shape" value="stadium"> Stadium</label>
+                    <label><input type="radio" name="shape" value="diamond"> Diamond</label>
+                </div>
+                
+                <hr>
+                <h3>SysML v2: Package & Requirements</h3>
+                <div class="checkbox-group">
+                    <label title="Package container"><input type="checkbox" id="tag-package"> package</label>
+                    <label title="Requirement element"><input type="checkbox" id="tag-requirement"> requirement</label>
+                    <label title="Requirement definition"><input type="checkbox" id="tag-requirementDef"> requirementDef</label>
+                </div>
+                
+                <h3>SysML v2: Structural</h3>
+                <div class="checkbox-group">
+                    <label title="Part usage"><input type="checkbox" id="tag-part"> part</label>
+                    <label title="Part definition"><input type="checkbox" id="tag-partDef"> partDef</label>
+                    <label title="Constraint element"><input type="checkbox" id="tag-constraint"> constraint</label>
+                    <label title="Constraint definition"><input type="checkbox" id="tag-constraintDef"> constraintDef</label>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="saveNodeBtn" class="primary-btn">Save</button>
+                    <button id="deleteNodeBtn" class="danger-btn">Delete Node</button>
+                    <button class="cancel-btn">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edge Settings Modal -->
+    <div id="edgeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edge Settings</h2>
+                <div class="nav-controls">
+                    <button id="edgePrev" class="nav-btn" title="Previous object">&lt;</button>
+                    <button id="edgeNext" class="nav-btn" title="Next object">&gt;</button>
+                    <button class="close-btn">×</button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>From:</label>
+                    <input type="text" id="edgeSource" readonly>
+                </div>
+                <div class="form-group">
+                    <label>To:</label>
+                    <input type="text" id="edgeTarget" readonly>
+                </div>
+                <div class="form-group">
+                    <label title="Edge label text">Label:</label>
+                    <input type="text" id="edgeLabel" placeholder="Optional edge label">
+                </div>
+                
+                <hr>
+                <h3>Visual Style</h3>
+                <div class="form-group radio-group">
+                    <label><input type="radio" name="edgeStyle" value="solid" checked> Solid Line</label>
+                    <label><input type="radio" name="edgeStyle" value="dotted"> Dotted Line</label>
+                    <label><input type="radio" name="edgeStyle" value="arrow"> Solid Arrow</label>
+                    <label><input type="radio" name="edgeStyle" value="dottedArrow"> Dotted Arrow</label>
+                </div>
+                
+                <hr>
+                <h3>SysML v2: Relationships</h3>
+                <div class="checkbox-group">
+                    <label title="Satisfies relationship"><input type="checkbox" id="edge-satisfy"> satisfy</label>
+                    <label title="Part-of relationship"><input type="checkbox" id="edge-partOf"> partOf</label>
+                    <label title="Require relationship"><input type="checkbox" id="edge-require"> require</label>
+                    <label title="Composed-of relationship"><input type="checkbox" id="edge-composedOf"> composedOf</label>
+                    <label title="References relationship"><input type="checkbox" id="edge-references"> references</label>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="saveEdgeBtn" class="primary-btn">Save</button>
+                    <button id="deleteEdgeBtn" class="danger-btn">Delete Edge</button>
+                    <button class="cancel-btn">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./scripts/mermaid.min.js"></script>
+    <script src="./scripts/app.js"></script>
+</body>
+</html>
