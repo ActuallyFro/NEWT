@@ -13,20 +13,27 @@ Any user should be able to add nodes and links (i.e., edges) through this webtoo
 * Simple Edit Tab -- which implements the User Story
 * Views Tab -- which allows users to select different "views" of the data (i.e., filtering nodes and edges based on meta-data tags -- aligned to preconfigured views in DoDAF/UAF/Mission Engineering/etc. -- which can have "filters" for which nodes to render).
 
+## Data and Architecture Guidance
+
+* Follow the NEWT requirements & specification document at `./00_Design/04_Design-Docs/NEWT-Design.md` as the architectural baseline for the SPA, data model, and sprint cadence.
+* The JSON graph model should match the schema described in the same document: `nodes[]`, `edges[]`, and a `metadata`/`settings` object that tracks timestamps, versions, default types, and viewpoint filters.
+* Nodes and edges inherit the universal schema defined in `./00_Design/01_Schema/Schema_v1.md` and `./00_Design/01_Schema/sysml-graph-schema.md`, so include display, semantic, structural, and behavioral attributes (e.g., tags, stereotypes, color, lineStyle, multiplicity, etc.).
+* Viewing filters should be configured per the schema's approach so that the Views tab can enable DoDAF/UAF/Mission Engineering viewpoints by filtering based on tags/stereotypes.
+* The default canvas interactions (right-click context menus for nodes/edges/empty canvas, modal property editors, keyboard navigation, persistence to `localStorage.newt_graph_data`, import/export buttons) should mirror the Sprint 1 acceptance criteria from the design document.
+
 ## Starting Point
-* An example Mermaid js renderer that can be used as a starting point to render the graphs (i.e., `Example.html`)
-* Consider comparison of SysML v2 Features and Graph Schema (attached .md file)
-* The simple graph "Simple Edit Tab" will be the focus of the first sprint
-* JSON import/export will be the focus of the second sprint
-* The "Views Tabs" will be the focus of the third sprint
-* SysML v2 Textual Notation export will be the focus of the fourth sprint
+* An example Mermaid js renderer that can be used as a starting point to render the graphs (i.e., `./00_Design/02_MMD-Renderer/Example.html`)
+* Consider comparison of SysML v2 Features and Graph Schema (i.e., `./00_Design/01_Schema/sysml-graph-schema.md`)
+* Understand and know the key/desired Schema (i.e., `./00_Design/01_Schema/Schema_v1.md`)
+
+### Key Sprint milestones
+* The simple graph "Simple Edit Tab"
+* JSON import/export (to swap browsers/systems/other Web Tool)
+* The "Views Tabs" will enable filtering/down-selection of the stored graph data
+* SysML v2 Textual Notation export will be the focus of a much later sprint
 
 ## Output:
 * Give me the .html, .js, and .css files (i.e., placed in ./, ./scripts as appropriate)
-
-
-
-Ask all relevant questions before starting.
 
 ## Desirements
 * I want Mission Engineering (ME) -- IAW DoD/DoW references (About ME [0], Mission Engineering Guide [1], ME Style Guide [2], DoDI 5000.88 - ENGINEERING OF DEFENSE SYSTEMS [3], and DoDI 5000.97 - DIGITAL ENGINEERING [4])
