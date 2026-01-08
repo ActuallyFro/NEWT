@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEWT Sprint 1</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div>
+            <p class="app-kicker">NEWT</p>
+            <h1 class="app-title">Nodes and Edges Web Tool</h1>
+            <p class="app-subtitle">Sprint 1 editor — mermaid-powered graph building</p>
+        </div>
+        <div class="header-controls">
+            <button id="helpButton" class="ghost">Help</button>
+            <button id="importButton" class="ghost">Import JSON</button>
+            <button id="exportButton">Export JSON</button>
+            <button id="clearButton" class="ghost">Clear Graph</button>
+        </div>
+    </header>
+
+    <main class="workspace">
+        <section class="panel panel--forms">
+            <div class="card">
+                <h2>Node catalog</h2>
+                <form id="nodeForm" class="form">
+                    <label>
+                        Label
+                        <input name="label" type="text" placeholder="Engine" required maxlength="60" />
+                    </label>
+                    <label>
+                        Type
+                        <select name="type">
+                            <option value="block">block</option>
+                            <option value="class">class</option>
+                            <option value="state">state</option>
+                            <option value="entity">entity</option>
+                            <option value="custom">custom</option>
+                        </select>
+                    </label>
+                    <label>
+                        Tags (comma separated)
+                        <input name="tags" type="text" placeholder="mission,requirement" />
+                    </label>
+                    <div class="form-actions">
+                        <button type="submit">Add node</button>
+                        <small class="form-hint">Nodes persist locally via localStorage.newt_graph_data.</small>
+                    </div>
+                </form>
+            </div>
+
+            <div class="list-stack">
+                <div class="list-card">
+                    <h3>Nodes</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Label</th><th>Type</th><th>Tags</th><th></th></tr>
+                        </thead>
+                        <tbody id="nodesTable"></tbody>
+                    </table>
+                </div>
+
+                <div class="list-card">
+                    <h3>Edges</h3>
+                    <form id="edgeForm" class="form">
+                        <label>
+                            Source node
+                            <select name="source" required></select>
+                        </label>
+                        <label>
+                            Target node
+                            <select name="target" required></select>
+                        </label>
+                        <label>
+                            Label
+                            <input name="label" type="text" placeholder="connects" maxlength="60" />
+                        </label>
+                        <label>
+                            Relationship type
+                            <select name="type">
+                                <option value="association">association</option>
+                                <option value="composition">composition</option>
+                                <option value="aggregation">aggregation</option>
+                                <option value="specializes">specializes</option>
+                                <option value="dependency">dependency</option>
+                                <option value="reference">reference</option>
+                            </select>
+                        </label>
+                        <label class="checkbox-row">
+                            <input name="directed" type="checkbox" />
+                            Directed (adds arrow)
+                        </label>
+                        <div class="form-actions">
+                            <button type="submit">Add edge</button>
+                            <small class="form-hint">Edges define Mermaid relationships.</small>
+                        </div>
+                    </form>
+                    <table>
+                        <thead>
+                            <tr><th>Edge</th><th>Type</th><th></th></tr>
+                        </thead>
+                        <tbody id="edgesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel panel--preview">
+            <div class="preview-card">
+                <div class="preview-toolbar">
+                    <div class="preview-status">
+                        <span id="nodeCount">Nodes: 0</span>
+                        <span id="edgeCount">Edges: 0</span>
+                    </div>
+                    <span id="metadataStamp"></span>
+                </div>
+                <div id="mermaidPreview" class="mermaid" aria-live="polite">
+                    <p class="placeholder">Add nodes to see your Mermaid graph.</p>
+                </div>
+                <textarea id="mermaidCode" readonly rows="12"></textarea>
+            </div>
+        </section>
+    </main>
+
+    <footer class="status-bar">
+        <span id="localSummary"></span>
+        <small>Mermaid graph type keeps layout deterministic; node positions auto-align.</small>
+    </footer>
+
+    <input id="importInput" type="file" accept="application/json" hidden />
+
+    <dialog id="helpDialog" class="modal">
+        <article>
+            <h2>How the editor works</h2>
+            <p>Add a node, give it tags/type data, and then link nodes via the edge form. Mermaid keeps rendering the latest graph definition.</p>
+            <p>The graph is stored as JSON under localStorage.newt_graph_data for persistence, and you can export/import via the toolbar buttons.</p>
+            <p>No custom canvas or manual x/y placement required — Mermaid handles layout.</p>
+            <menu>
+                <button type="button" data-action="close">Close</button>
+            </menu>
+        </article>
+    </dialog>
+
+    <script src="scripts/mermaid.min.js"></script>
+    <script src="scripts/newt.js"></script>
+</body>
+</html>
