@@ -14,10 +14,21 @@
             <p class="app-subtitle">Sprint 1 editor — mermaid-powered graph building</p>
         </div>
         <div class="header-controls">
-            <button id="helpButton" class="ghost">Help</button>
-            <button id="importButton" class="ghost">Import JSON</button>
-            <button id="exportButton">Export JSON</button>
-            <button id="clearButton" class="ghost">Clear Graph</button>
+            <button id="menuButton" class="ghost hamburger" aria-expanded="false" aria-controls="appMenu" title="Menu">
+                <span class="hamburger-lines" aria-hidden="true">☰</span>
+                <span class="visually-hidden">Menu</span>
+            </button>
+            <div id="appMenu" class="menu" hidden>
+                <div class="menu-actions">
+                    <button id="helpButton" class="ghost">Help</button>
+                    <button id="importButton" class="ghost">Import JSON</button>
+                    <button id="exportButton">Export JSON</button>
+                    <button id="clearButton" class="ghost">Clear Graph</button>
+                </div>
+                <div class="menu-meta">
+                    <span id="metadataStamp"></span>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -114,12 +125,18 @@
                         <span id="nodeCount">Nodes: 0</span>
                         <span id="edgeCount">Edges: 0</span>
                     </div>
-                    <span id="metadataStamp"></span>
+                    <!-- metadata moved to the menu -->
                 </div>
                 <div id="mermaidPreview" class="mermaid" aria-live="polite">
                     <p class="placeholder">Add nodes to see your Mermaid graph.</p>
                 </div>
-                <textarea id="mermaidCode" readonly rows="12"></textarea>
+                <div class="code-toolbar">
+                    <button id="toggleCode" class="ghost" aria-expanded="false" title="Show code">MMD Code  +</button>
+                    <button id="copyCode" class="ghost" title="Copy Mermaid code">Copy</button>
+                </div>
+                <div class="code-area">
+                    <textarea id="mermaidCode" readonly rows="12"></textarea>
+                </div>
             </div>
         </section>
     </main>

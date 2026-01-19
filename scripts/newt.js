@@ -22,6 +22,11 @@
     const importButton = document.getElementById('importButton');
     const exportButton = document.getElementById('exportButton');
     const clearButton = document.getElementById('clearButton');
+    const menuButton = document.getElementById('menuButton');
+    const appMenu = document.getElementById('appMenu');
+    const toggleCode = document.getElementById('toggleCode');
+    const copyCode = document.getElementById('copyCode');
+    const codeArea = document.querySelector('.code-area');
     const sourceSelect = edgeForm.elements['source'];
     const targetSelect = edgeForm.elements['target'];
 
@@ -228,6 +233,9 @@
                 : arrow;
             lines.push(`${nodeRef(edge.source)}${connector}${nodeRef(edge.target)}`);
         });
+        // append link style so connectors are visible in dark themes (uses --link-color CSS variable)
+        const linkColor = getComputedStyle(document.documentElement).getPropertyValue('--link-color').trim() || '#fff';
+        lines.push(`linkStyle default stroke:${linkColor}`);
         return lines.join('\n');
     }
 
@@ -302,6 +310,52 @@
     });
     helpButton.addEventListener('click', () => helpDialog.showModal());
     helpDialog.querySelector('[data-action="close"]').addEventListener('click', () => helpDialog.close());
+
+    // menu toggle
+    if (menuButton && appMenu) {
+        menuButton.addEventListener('click', (e) => {
+            const isOpen = appMenu.hasAttribute('hidden') === false;
+            if (isOpen) {
+                appMenu.setAttribute('hidden', '');
+                menuButton.setAttribute('aria-expanded', 'false');
+            } else {
+                appMenu.removeAttribute('hidden');
+                menuButton.setAttribute('aria-expanded', 'true');
+            }
+        });
+        // close menu when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!appMenu) return;
+            const path = e.composedPath ? e.composedPath() : (e.path || []);
+            if (!path.includes(appMenu) && e.target !== menuButton && !menuButton.contains(e.target)) {
+                appMenu.setAttribute('hidden', '');
+                menuButton.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    // toggle the code area
+    if (toggleCode && codeArea) {
+        toggleCode.addEventListener('click', () => {
+            const expanded = codeArea.classList.toggle('expanded');
+            toggleCode.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            toggleCode.textContent = expanded ? '-' : '+ Show .mmd';
+        });
+    }
+
+    // copy mermaid code to clipboard
+    if (copyCode && mermaidCode) {
+        copyCode.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(mermaidCode.value || '');
+                const orig = copyCode.textContent;
+                copyCode.textContent = 'Copied!';
+                setTimeout(() => { copyCode.textContent = orig; }, 1400);
+            } catch (err) {
+                console.warn('Copy failed', err);
+            }
+        });
+    }
 
     render();
 })();
