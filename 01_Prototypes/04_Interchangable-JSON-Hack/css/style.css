@@ -1,0 +1,102 @@
+:root {
+    --bg-color: #f0f2f5;
+    --header-bg: #2c3e50;
+    --primary: #3498db;
+    --primary-hover: #2980b9;
+    --danger: #e74c3c;
+    --border: #ccc;
+    --text: #333;
+}
+
+body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg-color); height: 100vh; display: flex; flex-direction: column; }
+
+/* Header & Nav */
+#header { background: var(--header-bg); color: white; padding: 0 20px; height: 50px; display: flex; align-items: center; justify-content: space-between; z-index: 100; }
+.brand { font-weight: bold; font-size: 1.1rem; }
+.actions { display: flex; gap: 10px; }
+
+.nav-bar { background: white; border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; justify-content: space-between; align-items: center; height: 50px; }
+.tabs { display: flex; gap: 15px; height: 100%; }
+.tab-btn { background: none; border: none; height: 100%; border-bottom: 3px solid transparent; cursor: pointer; color: #666; font-size: 0.95rem; }
+.tab-btn.active { border-bottom-color: var(--primary); color: var(--primary); font-weight: bold; }
+
+/* Toggle */
+.layout-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: bold; color: #555; }
+.switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 20px; }
+.slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+input:checked + .slider { background-color: var(--primary); }
+input:checked + .slider:before { transform: translateX(20px); }
+
+/* Main Layout */
+#container { flex: 1; overflow: hidden; padding: 15px; position: relative; }
+.tab-content { display: none; height: 100%; width: 100%; }
+.tab-content.active { display: block; }
+
+/* Diagram */
+#diagram-wrapper { background: white; border-radius: 8px; height: 100%; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: relative; }
+.mermaid { height: 100%; width: 100%; display: flex; justify-content: center; overflow: auto; padding-top: 20px; }
+.overlay-help { position: absolute; bottom: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px; font-size: 0.8rem; border-radius: 4px; pointer-events: none; }
+
+/* List Table */
+.panel-full { background: white; border-radius: 8px; padding: 20px; height: 100%; box-sizing: border-box; overflow-y: auto; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+.table-container { margin-top: 15px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
+th { background-color: #f9f9f9; font-weight: 600; }
+tr:hover { background-color: #f1f1f1; cursor: pointer; }
+
+/* View Cards & Tooltips */
+.view-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-top: 20px; }
+.view-card { border: 1px solid var(--border); border-radius: 6px; padding: 15px; cursor: pointer; transition: 0.2s; background: #fff; position: relative; }
+.view-card:hover { border-color: var(--primary); background: #fdfdfd; }
+.view-card.active { border-color: var(--primary); background: #eaf6fd; box-shadow: 0 0 0 2px var(--primary); }
+
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.card-header h4 { margin: 0; color: var(--primary); }
+
+/* Tooltip Logic */
+.info-tooltip { cursor: help; font-size: 1rem; position: relative; }
+.info-tooltip:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 120%; left: 50%; transform: translateX(-50%);
+    background: #333; color: white; padding: 8px; border-radius: 4px;
+    font-size: 0.8rem; width: 200px; text-align: center; z-index: 10;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.2); pointer-events: none;
+}
+
+/* Modals */
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+.modal { background: white; border-radius: 8px; width: 500px; display: flex; flex-direction: column; max-height: 85vh; }
+.modal.small { width: 380px; height: auto; }
+.modal.large { width: 700px; height: 600px; }
+.modal-header { padding: 15px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; background: #f8f9fa; border-radius: 8px 8px 0 0; }
+.modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+.modal-footer { padding: 15px; border-top: 1px solid #eee; background: #f8f9fa; border-radius: 0 0 8px 8px; }
+.split-footer { display: flex; justify-content: space-between; }
+
+/* Add Options */
+.add-options { display: flex; flex-direction: column; gap: 10px; }
+.btn-option { display: flex; align-items: center; gap: 15px; padding: 15px; border: 1px solid #ddd; background: #fff; border-radius: 6px; text-align: left; }
+.btn-option:hover { border-color: var(--primary); background: #f9f9f9; }
+.btn-option .icon { font-size: 1.5rem; }
+
+/* Forms */
+.checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 250px; overflow-y: auto; border: 1px solid #eee; padding: 10px; border-radius: 4px; }
+.checkbox-item { display: flex; align-items: center; font-size: 0.85rem; }
+.form-group { margin-bottom: 15px; }
+.form-group label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
+.form-group input, select, textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+.section-header { margin: 15px 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px; color: #666; font-size: 0.9rem; font-weight: bold; }
+
+/* Tags display in list */
+.tag-badge { background: #e0e0e0; border-radius: 4px; padding: 2px 5px; font-size: 0.75rem; margin-right: 3px; display: inline-block; margin-bottom: 2px; }
+
+/* Buttons */
+button { border: none; border-radius: 4px; cursor: pointer; padding: 8px 12px; font-family: inherit; }
+.btn-primary { background: var(--primary); color: white; }
+.btn-secondary { background: #e2e6ea; color: #333; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-icon { background: none; font-size: 1.4rem; padding: 0 5px; color: white; }

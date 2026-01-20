@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEWT - Nodes & Edges Web Tool</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <script src="./scripts/mermaid.min.js"></script>
+</head>
+<body>
+
+    <div id="header">
+        <div class="brand">NEWT <span>v1.0 (AAA Integration)</span></div>
+        <div class="actions">
+            <button class="btn-primary" onclick="openAddMenu()">+ Add Object</button>
+            <button class="btn-icon" onclick="openGlobalSettings()" title="Global Settings">
+                &#9881;
+            </button>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('edit')">Graph Editor</button>
+            <button class="tab-btn" onclick="switchTab('list')">Data Registry</button>
+            <button class="tab-btn" onclick="switchTab('json')">JSON View</button>
+        </div>
+        <div class="layout-toggle">
+            <span class="toggle-label">TD</span>
+            <label class="switch">
+                <input type="checkbox" id="layoutSwitch" onchange="toggleLayout()">
+                <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">LR</span>
+        </div>
+    </div>
+
+    <div id="container">
+        
+        <!-- GRAPH EDITOR TAB -->
+        <div id="tab-edit" class="tab-content active">
+            <div id="diagram-wrapper">
+                <div id="mermaid-view" class="mermaid"></div>
+                <div class="overlay-help">
+                    Double-click nodes to edit settings.
+                </div>
+            </div>
+        </div>
+
+        <!-- LIST TAB -->
+        <div id="tab-list" class="tab-content">
+            <div class="panel-full">
+                <h3>Data Entries (AAA Nodes)</h3>
+                <div class="table-container">
+                    <table id="objectTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name / Label</th>
+                                <th>X-Axis Tags</th>
+                                <th>Y-Axis Tags</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="objectTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- JSON TAB (For Verification) -->
+        <div id="tab-json" class="tab-content">
+             <div class="panel-full">
+                <h3>Current JSON State</h3>
+                <textarea id="jsonDebugView" style="width:100%; height:90%; font-family:monospace;" readonly></textarea>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ADD MENU MODAL -->
+    <div id="addMenuModal" class="modal-overlay" style="display: none;">
+        <div class="modal small">
+            <div class="modal-header">
+                <h3>Add New Object</h3>
+                <span class="close-btn" onclick="closeModal('addMenuModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="add-options">
+                    <button class="btn-option" onclick="processAdd('node')">
+                        <span class="icon">⬜</span>
+                        <div class="text"><strong>Node (Entry)</strong><small>Plots to AAA charts</small></div>
+                    </button>
+                    <button class="btn-option" onclick="processAdd('edge')">
+                        <span class="icon">➔</span>
+                        <div class="text"><strong>Edge (Connection)</strong><small>Graph-only relationship</small></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL SETTINGS MODAL -->
+    <div id="settingsModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>File Operations</h3>
+                <span class="close-btn" onclick="closeModal('settingsModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p>Import the <code>Contracting-Data_Example-Dataset.json</code> (or similar) to begin.</p>
+                <div class="settings-grid" style="display:flex; flex-direction:column; gap:10px;">
+                    <div style="border:1px dashed #ccc; padding:20px; text-align:center;">
+                        <input type="file" id="fileInput" accept=".json" onchange="importJSON(this)">
+                    </div>
+                    <button class="btn-primary" onclick="exportJSON()">Export Superset JSON</button>
+                    <button class="btn-danger" onclick="hardReset()">Hard Reset (Clear Data)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OBJECT EDIT MODAL -->
+    <div id="objectModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="objModalTitle">Edit Object</h3>
+                <span class="close-btn" onclick="closeModal('objectModal')">&times;</span>
+            </div>
+            
+            <div class="modal-body">
+                <input type="hidden" id="objId">
+                <input type="hidden" id="objKind"> 
+
+                <div class="form-group">
+                    <label id="lblName">Name / Title</label>
+                    <input type="text" id="objName" placeholder="Name">
+                </div>
+                
+                <div class="form-group" id="descGroup">
+                    <label>Description</label>
+                    <textarea id="objDesc" rows="2"></textarea>
+                </div>
+
+                <!-- Edge Specific -->
+                <div id="edgeConfigSection" class="form-group" style="display:none; background:#f9f9f9; padding:10px; border:1px solid #eee;">
+                    <label><strong>Endpoints</strong></label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select id="edgeSourceSelect"></select>
+                        <span>&rarr;</span>
+                        <select id="edgeTargetSelect"></select>
+                    </div>
+                </div>
+
+                <!-- Node Specific (AAA Properties) -->
+                <div id="nodeConfigSection">
+                    <div class="section-header">Y-Axis (Classification)</div>
+                    <div class="form-group">
+                        <select id="yAxisSelect">
+                            <!-- Populated from JSON -->
+                        </select>
+                    </div>
+
+                    <div class="section-header">X-Axis (Categories)</div>
+                    <div id="xAxisContainer" class="checkbox-grid">
+                        <!-- Populated from JSON -->
+                    </div>
+                    
+                    <div class="section-header">Graph Color Override</div>
+                    <input type="color" id="nodeColorPicker" value="#ffffff">
+                </div>
+
+            </div>
+
+            <div class="modal-footer split-footer">
+                <div class="action-controls">
+                    <button class="btn-danger" onclick="deleteCurrentObject()">Delete</button>
+                </div>
+                <div class="action-controls">
+                    <button class="btn-primary" onclick="saveObjectChanges()">Save & Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./scripts/app.js"></script>
+</body>
+</html>
