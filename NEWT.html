@@ -3,164 +3,241 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEWT Sprint 1</title>
+    <title>NEWT v1.0</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="scripts/mermaid.min.js"></script>
 </head>
 <body>
+
+    <!-- HEADER (NEWT Original UX) -->
     <header class="app-header">
         <div>
             <p class="app-kicker">NEWT</p>
             <h1 class="app-title">Nodes and Edges Web Tool</h1>
-            <p class="app-subtitle">Sprint 1 editor — mermaid-powered graph building</p>
+            <p class="app-subtitle">v1.0 — AAA Integrated Edition</p>
         </div>
         <div class="header-controls">
-            <button id="menuButton" class="ghost hamburger" aria-expanded="false" aria-controls="appMenu" title="Menu">
-                <span class="hamburger-lines" aria-hidden="true">☰</span>
-                <span class="visually-hidden">Menu</span>
-            </button>
-            <div id="appMenu" class="menu" hidden>
-                <div class="menu-actions">
-                    <button id="helpButton" class="ghost">Help</button>
-                    <button id="importButton" class="ghost">Import JSON</button>
-                    <button id="exportButton">Export JSON</button>
-                    <button id="clearButton" class="ghost">Clear Graph</button>
-                </div>
-                <div class="menu-meta">
-                    <span id="metadataStamp"></span>
+            <button class="btn btn-primary" onclick="openAddMenu()">+ Add Object</button>
+            <div style="position: relative;">
+                <button id="menuButton" class="ghost hamburger" onclick="toggleMenu()" title="Menu">
+                    ☰
+                </button>
+                <div id="appMenu" class="menu" hidden>
+                    <button class="ghost" onclick="openGlobalSettings(); toggleMenu()">Files & Data</button>
+                    <button class="ghost" onclick="toggleLayout(); toggleMenu()">Toggle Layout</button>
+                    <button class="ghost" onclick="hardReset()">Clear All</button>
+                    <small style="padding:5px; color:#999; text-align:center;">v1.0.0</small>
                 </div>
             </div>
         </div>
     </header>
 
+    <!-- NAV BAR (From 04/02) -->
+    <div class="nav-bar">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('edit')">Graph Editor</button>
+            <button class="tab-btn" onclick="switchTab('list')">Data Registry</button>
+            <button class="tab-btn" onclick="switchTab('views')">Views / Analysis</button>
+            <button class="tab-btn" onclick="switchTab('json')">JSON Source</button>
+        </div>
+        <div class="layout-toggle">
+            <span class="toggle-label">TD</span>
+            <label class="switch">
+                <input type="checkbox" id="layoutSwitch" onchange="toggleLayout()">
+                <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">LR</span>
+        </div>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
     <main class="workspace">
-        <section class="panel panel--forms">
-            <div class="card">
-                <h2>Node catalog</h2>
-                <form id="nodeForm" class="form">
-                    <label>
-                        Label
-                        <input name="label" type="text" placeholder="Engine" required maxlength="60" />
-                    </label>
-                    <label>
-                        Type
-                        <select name="type">
-                            <option value="block">block</option>
-                            <option value="class">class</option>
-                            <option value="state">state</option>
-                            <option value="entity">entity</option>
-                            <option value="custom">custom</option>
-                        </select>
-                    </label>
-                    <label>
-                        Tags (comma separated)
-                        <input name="tags" type="text" placeholder="mission,requirement" />
-                    </label>
-                    <div class="form-actions">
-                        <button type="submit">Add node</button>
-                        <small class="form-hint">Nodes persist locally via localStorage.newt_graph_data.</small>
-                    </div>
-                </form>
+        
+        <!-- Tabs 1: Graph (With Double Click & Mermaid) -->
+        <section id="tab-edit" class="tab-content active">
+            <div id="diagram-wrapper" class="diagram-container">
+                <div id="mermaid-view" class="mermaid">Loading...</div>
             </div>
+            <div class="overlay-hint">Double-click nodes to edit • Drag to pan (coming soon)</div>
+        </section>
 
-            <div class="list-stack">
-                <div class="list-card">
-                    <h3>Nodes</h3>
-                    <table>
-                        <thead>
-                            <tr><th>Label</th><th>Type</th><th>Tags</th><th></th></tr>
-                        </thead>
-                        <tbody id="nodesTable"></tbody>
-                    </table>
-                </div>
+        <!-- Tabs 2: List (From 03 Style) -->
+        <section id="tab-list" class="tab-content">
+            <div class="panel-full">
+                <h3>Data Registry</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title / Label</th>
+                            <th>Classification (Y-Axis)</th>
+                            <th>Categories (X-Axis)</th>
+                            <th style="width:100px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="objectTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-                <div class="list-card">
-                    <h3>Edges</h3>
-                    <form id="edgeForm" class="form">
-                        <label>
-                            Source node
-                            <select name="source" required></select>
-                        </label>
-                        <label>
-                            Target node
-                            <select name="target" required></select>
-                        </label>
-                        <label>
-                            Label
-                            <input name="label" type="text" placeholder="connects" maxlength="60" />
-                        </label>
-                        <label>
-                            Relationship type
-                            <select name="type">
-                                <option value="association">association</option>
-                                <option value="composition">composition</option>
-                                <option value="aggregation">aggregation</option>
-                                <option value="specializes">specializes</option>
-                                <option value="dependency">dependency</option>
-                                <option value="reference">reference</option>
-                            </select>
-                        </label>
-                        <label class="checkbox-row">
-                            <input name="directed" type="checkbox" />
-                            Directed (adds arrow)
-                        </label>
-                        <div class="form-actions">
-                            <button type="submit">Add edge</button>
-                            <small class="form-hint">Edges define Mermaid relationships.</small>
-                        </div>
-                    </form>
-                    <table>
-                        <thead>
-                            <tr><th>Edge</th><th>Type</th><th></th></tr>
-                        </thead>
-                        <tbody id="edgesTable"></tbody>
-                    </table>
+        <!-- Tabs 3: Views (From 02 Style) -->
+        <section id="tab-views" class="tab-content">
+            <div class="panel-full">
+                <h3>View Analysis</h3>
+                <p>Filter the dataset using predefined lenses.</p>
+                <div class="view-grid" id="viewCardsContainer">
+                    <!-- Populated by JS based on Schema/02 logic -->
+                    <div class="view-card active" onclick="applyView('all', this)">
+                        <h4>Everything <span class="info-icon">ℹ</span></h4>
+                        <p>Show all nodes and edges without filtering.</p>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <section class="panel panel--preview">
-            <div class="preview-card">
-                <div class="preview-toolbar">
-                    <div class="preview-status">
-                        <span id="nodeCount">Nodes: 0</span>
-                        <span id="edgeCount">Edges: 0</span>
-                    </div>
-                    <!-- metadata moved to the menu -->
-                </div>
-                <div id="mermaidPreview" class="mermaid" aria-live="polite">
-                    <p class="placeholder">Add nodes to see your Mermaid graph.</p>
-                </div>
-                <div class="code-toolbar">
-                    <button id="toggleCode" class="ghost" aria-expanded="false" title="Show code">MMD Code  +</button>
-                    <button id="copyCode" class="ghost" title="Copy Mermaid code">Copy</button>
-                </div>
-                <div class="code-area">
-                    <textarea id="mermaidCode" readonly rows="12"></textarea>
-                </div>
+        <!-- Tabs 4: JSON -->
+        <section id="tab-json" class="tab-content">
+             <div class="panel-full">
+                <h3>Source JSON</h3>
+                <textarea id="jsonDebugView" readonly></textarea>
             </div>
         </section>
+
     </main>
 
-    <footer class="status-bar">
-        <span id="localSummary"></span>
-        <small>Mermaid graph type keeps layout deterministic; node positions auto-align.</small>
-    </footer>
+    <!-- MODALS -->
 
-    <input id="importInput" type="file" accept="application/json" hidden />
+    <!-- Add Object Modal -->
+    <div id="addMenuModal" class="modal-overlay" style="display: none;">
+        <div class="modal small">
+            <div class="modal-header">
+                <h3>Add New Object</h3>
+                <span class="close-btn" onclick="closeModal('addMenuModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <button class="add-option" onclick="processAdd('node')">
+                    <span class="icon">⬜</span>
+                    <div><strong>Node Entry</strong><small>A generic entity, block, or dataset entry.</small></div>
+                </button>
+                <button class="add-option" onclick="processAdd('edge')">
+                    <span class="icon">➔</span>
+                    <div><strong>Relationship Edge</strong><small>Connect two existing nodes.</small></div>
+                </button>
+            </div>
+        </div>
+    </div>
 
-    <dialog id="helpDialog" class="modal">
-        <article>
-            <h2>How the editor works</h2>
-            <p>Add a node, give it tags/type data, and then link nodes via the edge form. Mermaid keeps rendering the latest graph definition.</p>
-            <p>The graph is stored as JSON under localStorage.newt_graph_data for persistence, and you can export/import via the toolbar buttons.</p>
-            <p>No custom canvas or manual x/y placement required — Mermaid handles layout.</p>
-            <menu>
-                <button type="button" data-action="close">Close</button>
-            </menu>
-        </article>
-    </dialog>
+    <!-- Edit Object Modal (Merged 03 UX + 04 Data) -->
+    <div id="objectModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="objModalTitle">Edit Object</h3>
+                <span class="close-btn" onclick="closeModal('objectModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="objId">
+                <input type="hidden" id="objKind"> 
 
-    <script src="scripts/mermaid.min.js"></script>
+                <div class="form-group">
+                    <label id="lblName">Label / Title</label>
+                    <input type="text" id="objName" placeholder="e.g. Main Engine">
+                </div>
+                
+                <div class="form-group" id="descGroup">
+                    <label>Description</label>
+                    <textarea id="objDesc" rows="3"></textarea>
+                </div>
+
+                <!-- Edge Config -->
+                <div id="edgeConfigSection" class="form-group" style="display:none; background:#f9f9f9; padding:10px; border:1px solid #eee; border-radius:4px;">
+                    <label>Connection</label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select id="edgeSourceSelect" style="flex:1"></select>
+                        <span>➔</span>
+                        <select id="edgeTargetSelect" style="flex:1"></select>
+                    </div>
+                </div>
+
+                <div class="form-group" id="nodeTypeGroup">
+                    <label>Type</label>
+                    <select id="nodeTypeSelect">
+                        <option value="generic">Generic</option>
+                        <option value="class">Class</option>
+                        <option value="block">Block</option>
+                        <option value="state">State</option>
+                        <option value="entity">Entity</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="customPropsGroup">
+                    <label>Custom Properties</label>
+                    <div id="customPropsContainer" style="border:1px solid #ddd; padding:10px; border-radius:4px; margin-bottom:10px; max-height:150px; overflow-y:auto;">
+                        <!-- JS populated -->
+                    </div>
+                    <div style="display:flex; gap:5px;">
+                        <input type="text" id="newPropKey" placeholder="Key" style="flex:1; padding:4px;">
+                        <input type="text" id="newPropVal" placeholder="Value" style="flex:1; padding:4px;">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="addCustomProp()">+</button>
+                    </div>
+                </div>
+
+                <!-- Node Config (AAA Data Schema) -->
+                <!-- Converted to Details/Summary for GML-first philosophy -->
+                <details id="nodeConfigSection">
+                    <summary><strong>Schema Attributes:</strong> AAA Classification</summary>
+                    
+                    <div class="form-group" style="margin-top:15px;">
+                        <label>Classification (Y-Axis)</label>
+                        <select id="yAxisSelect">
+                            <!-- Populated from JSON -->
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Categories (X-Axis)</label>
+                        <div id="xAxisContainer" class="checkbox-grid">
+                            <!-- Populated from JSON -->
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Styling Override</label>
+                        <input type="color" id="nodeColorPicker" value="#ffffff" style="width:50px; height:30px; padding:0; border:none;">
+                    </div>
+                </details>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="deleteCurrentObject()">Delete</button>
+                <button class="btn btn-primary" onclick="saveObjectChanges()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Settings Modal -->
+    <div id="settingsModal" class="modal-overlay" style="display: none;">
+        <div class="modal small">
+            <div class="modal-header">
+                <h3>Files & Data</h3>
+                <span class="close-btn" onclick="closeModal('settingsModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.9rem; color:#666; margin-bottom:15px;">Import a JSON file to populate the <i>Contracting Data</i> schema or NEWT graph.</p>
+                
+                <div style="border: 2px dashed #ddd; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 15px;">
+                    <input type="file" id="fileInput" accept=".json" onchange="importJSON(this)" style="display:block; margin:0 auto;">
+                </div>
+
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-secondary" onclick="exportJSON()" style="flex:1;">Export All JSON</button>
+                    <!-- <button class="btn btn-secondary" onclick="importFromExamples()" style="flex:1;">Load Example</button> -->
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="scripts/newt.js"></script>
 </body>
 </html>

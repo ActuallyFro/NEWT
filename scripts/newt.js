@@ -1,361 +1,660 @@
-(() => {
-    const STORAGE_KEY = 'newt_graph_data';
-    const DEFAULT_SETTINGS = {
-        defaultNodeTypes: ['block', 'class', 'state', 'entity'],
-        defaultEdgeTypes: ['association', 'composition', 'aggregation', 'inheritance', 'dependency'],
-        viewFilters: {}
-    };
+/**
+ * NEWT v1.0 - The Mega Merge
+ * Integrates logic from Prototypes 02, 03, and 04.
+ * Primary Data Model: Based on '04' (Contracting Data Schema)
+ */
 
-    const nodeForm = document.getElementById('nodeForm');
-    const edgeForm = document.getElementById('edgeForm');
-    const nodesTable = document.getElementById('nodesTable');
-    const edgesTable = document.getElementById('edgesTable');
-    const nodeCountEl = document.getElementById('nodeCount');
-    const edgeCountEl = document.getElementById('edgeCount');
-    const metadataStampEl = document.getElementById('metadataStamp');
-    const localSummaryEl = document.getElementById('localSummary');
-    const mermaidPreview = document.getElementById('mermaidPreview');
-    const mermaidCode = document.getElementById('mermaidCode');
-    const importInput = document.getElementById('importInput');
-    const helpDialog = document.getElementById('helpDialog');
-    const helpButton = document.getElementById('helpButton');
-    const importButton = document.getElementById('importButton');
-    const exportButton = document.getElementById('exportButton');
-    const clearButton = document.getElementById('clearButton');
-    const menuButton = document.getElementById('menuButton');
-    const appMenu = document.getElementById('appMenu');
-    const toggleCode = document.getElementById('toggleCode');
-    const copyCode = document.getElementById('copyCode');
-    const codeArea = document.querySelector('.code-area');
-    const sourceSelect = edgeForm.elements['source'];
-    const targetSelect = edgeForm.elements['target'];
+const STORAGE_KEY = "newt_v1_data";
 
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base' });
-
-    let graph = loadGraph();
-
-    function getTimestamp() {
-        return new Date().toISOString();
+// Default State (AAA Schema compatible)
+let appState = {
+    version: "1.0.0",
+    datasetName: "New Dataset",
+    // AAA Schema Arrays
+    entries: [], 
+    edges: [],
+    // Schema Definitions (Populate these nicely by default or import)
+    xAxis: {}, 
+    yAxis: [],
+    // View/Settings
+    newtSettings: {
+        layout: "TD",
+        currentView: "all"
     }
+};
 
-    function loadGraph() {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (!stored) {
-            return createEmptyGraph();
-        }
+let editingObj = null; // { kind: 'node'|'edge', id: '...' }
+
+// --- Initialization ---
+
+document.addEventListener('DOMContentLoaded', () => {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+    loadState();
+    setupDoubleClicks();
+    renderAll();
+});
+
+// --- 1. State Management ---
+
+function loadState() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
         try {
-            const parsed = JSON.parse(stored);
-            return normalizeGraph(parsed);
-        } catch (err) {
-            console.warn('Failed to parse stored graph, resetting', err);
-            return createEmptyGraph();
-        }
-    }
-
-    function createEmptyGraph() {
-        return {
-            nodes: [],
-            edges: [],
-            metadata: {
-                created: getTimestamp(),
-                modified: getTimestamp(),
-                version: '1.0'
-            },
-            settings: { ...DEFAULT_SETTINGS }
-        };
-    }
-
-    function normalizeGraph(raw) {
-        const nodes = Array.isArray(raw.nodes) ? raw.nodes : [];
-        const edges = Array.isArray(raw.edges) ? raw.edges : [];
-        const metadata = raw.metadata || {};
-        const settings = raw.settings || {};
-        metadata.created = metadata.created || getTimestamp();
-        metadata.modified = metadata.modified || metadata.created;
-        metadata.version = metadata.version || '1.0';
-        return {
-            nodes,
-            edges,
-            metadata,
-            settings: { ...DEFAULT_SETTINGS, ...settings }
-        };
-    }
-
-    function persistGraph() {
-        graph.metadata.modified = getTimestamp();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(graph));
-        render();
-    }
-
-    function render() {
-        updateTables();
-        renderMermaid();
-        updateStatus();
-    }
-
-    function updateTables() {
-        nodesTable.innerHTML = '';
-        edgesTable.innerHTML = '';
-        graph.nodes.forEach((node) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${node.label}</td>
-                <td>${node.properties?.type || 'custom'}</td>
-                <td>${(node.properties?.tags || []).join(', ')}</td>
-                <td><button data-node-id="${node.id}" class="ghost" type="button">Remove</button></td>
-            `;
-            tr.querySelector('button').addEventListener('click', () => removeNode(node.id));
-            nodesTable.appendChild(tr);
-        });
-        graph.edges.forEach((edge) => {
-            const sourceLabel = (graph.nodes.find((n) => n.id === edge.source) || {}).label || 'missing';
-            const targetLabel = (graph.nodes.find((n) => n.id === edge.target) || {}).label || 'missing';
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${sourceLabel} → ${targetLabel}</td>
-                <td>${edge.type}</td>
-                <td><button data-edge-id="${edge.id}" class="ghost" type="button">Remove</button></td>
-            `;
-            tr.querySelector('button').addEventListener('click', () => removeEdge(edge.id));
-            edgesTable.appendChild(tr);
-        });
-        refreshEdgeOptions();
-    }
-
-    function updateStatus() {
-        nodeCountEl.textContent = `Nodes: ${graph.nodes.length}`;
-        edgeCountEl.textContent = `Edges: ${graph.edges.length}`;
-        metadataStampEl.textContent = `Modified ${new Date(graph.metadata.modified).toLocaleString()}`;
-        localSummaryEl.textContent = `Created ${new Date(graph.metadata.created).toLocaleString()} · v${graph.metadata.version}`;
-    }
-
-    function removeNode(nodeId) {
-        graph.nodes = graph.nodes.filter((node) => node.id !== nodeId);
-        graph.edges = graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId);
-        persistGraph();
-    }
-
-    function removeEdge(edgeId) {
-        graph.edges = graph.edges.filter((edge) => edge.id !== edgeId);
-        persistGraph();
-    }
-
-    function refreshEdgeOptions() {
-        [sourceSelect, targetSelect].forEach((select) => {
-            select.innerHTML = '';
-            graph.nodes.forEach((node) => {
-                const option = document.createElement('option');
-                option.value = node.id;
-                option.textContent = node.label;
-                select.appendChild(option);
-            });
-            if (!graph.nodes.length) {
-                const placeholder = document.createElement('option');
-                placeholder.disabled = true;
-                placeholder.selected = true;
-                placeholder.textContent = 'Add a node first';
-                select.appendChild(placeholder);
+            const data = JSON.parse(raw);
+            if (Array.isArray(data.entries)) {
+                appState = data;
+                // Safety checks
+                if (!appState.edges) appState.edges = [];
+                if (!appState.newtSettings) appState.newtSettings = { layout: "TD", currentView: "all" };
             }
-        });
-    }
-
-    function handleNodeSubmit(event) {
-        event.preventDefault();
-        const form = event.target;
-        const label = form.elements['label'].value.trim() || `Node ${graph.nodes.length + 1}`;
-        const type = form.elements['type'].value;
-        const tags = form.elements['tags'].value
-            .split(',')
-            .map((token) => token.trim())
-            .filter(Boolean);
-        const id = generateId('node');
-        graph.nodes.push({
-            id,
-            label,
-            properties: { type, tags }
-        });
-        form.reset();
-        persistGraph();
-    }
-
-    function handleEdgeSubmit(event) {
-        event.preventDefault();
-        if (!graph.nodes.length) {
-            return;
-        }
-        const form = event.target;
-        const source = form.elements['source'].value;
-        const target = form.elements['target'].value;
-        if (!source || !target || source === target) {
-            return;
-        }
-        const label = form.elements['label'].value.trim();
-        const type = form.elements['type'].value;
-        const directed = form.elements['directed'].checked;
-        const edgeId = generateId('edge');
-        graph.edges.push({
-            id: edgeId,
-            source,
-            target,
-            label,
-            type,
-            directed
-        });
-        form.reset();
-        persistGraph();
-    }
-
-    function generateId(prefix) {
-        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    }
-
-    function nodeRef(id) {
-        return `n_${id.replace(/[^a-zA-Z0-9_]/g, '_')}`;
-    }
-
-    function generateMermaidCode() {
-        const lines = ['graph TD'];
-        graph.nodes.forEach((node) => {
-            const safeId = nodeRef(node.id);
-            const label = node.label.replace(/\[/g, '\\[').replace(/\]/g, '\\]');
-            lines.push(`${safeId}[${label}]`);
-        });
-        graph.edges.forEach((edge) => {
-            const sourceNode = graph.nodes.find((node) => node.id === edge.source);
-            const targetNode = graph.nodes.find((node) => node.id === edge.target);
-            if (!sourceNode || !targetNode) {
-                return;
-            }
-            const arrow = edge.directed ? '-->' : '---';
-            const labelPart = edge.label ? `|${edge.label}|` : '';
-            const connector = edge.label
-                ? (edge.directed ? `-->|${edge.label}|` : `---|${edge.label}|`)
-                : arrow;
-            lines.push(`${nodeRef(edge.source)}${connector}${nodeRef(edge.target)}`);
-        });
-        // append link style so connectors are visible in dark themes (uses --link-color CSS variable)
-        const linkColor = getComputedStyle(document.documentElement).getPropertyValue('--link-color').trim() || '#fff';
-        lines.push(`linkStyle default stroke:${linkColor}`);
-        return lines.join('\n');
-    }
-
-    async function renderMermaid() {
-        if (!graph.nodes.length) {
-            mermaidCode.value = 'graph TD';
-            mermaidPreview.innerHTML = '<p class="placeholder">Add nodes to see your Mermaid graph.</p>';
-            return;
-        }
-        const code = generateMermaidCode();
-        mermaidCode.value = code;
-        try {
-            const { svg } = await mermaid.render(`newt-${Date.now()}`, code);
-            mermaidPreview.innerHTML = svg;
-        } catch (error) {
-            mermaidPreview.innerHTML = `<pre class="mermaid-error">Mermaid failed: ${error.message}</pre>`;
+        } catch (e) { 
+            console.error("Load failed, using default state", e); 
         }
     }
+}
 
-    function clearGraph() {
-        if (!confirm('Clear all nodes and edges?')) {
-            return;
-        }
-        graph.nodes = [];
-        graph.edges = [];
-        graph.metadata = {
-            ...graph.metadata,
-            modified: getTimestamp()
-        };
-        persistGraph();
+// Ensure properties exist on nodes
+function ensureLPGStructure(node) {
+    if (!node.properties) node.properties = { type: "generic" }; // strict LPG mode
+    if (!node.customProps) node.customProps = {}; // for flexible Key-Value pairs
+    return node;
+}
+
+function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+}
+
+function hardReset() {
+    if (confirm("Are you sure you want to clear all data? This cannot be undone.")) {
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();
     }
+}
 
-    function handleImport(files) {
-        if (!files.length) {
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            try {
-                const parsed = JSON.parse(event.target.result);
-                graph = normalizeGraph(parsed);
-                persistGraph();
-            } catch (err) {
-                alert('Import failed: invalid JSON');
-                console.error(err);
-            }
-        };
-        reader.readAsText(files[0]);
-    }
+// --- 2. Interactions (Menu & Double Click) ---
 
-    function exportGraph() {
-        const data = JSON.stringify(graph, null, 2);
-        const blob = new Blob([data], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'newt-graph.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
+function toggleMenu() {
+    const menu = document.getElementById('appMenu');
+    menu.hidden = !menu.hidden;
+}
 
-    nodeForm.addEventListener('submit', handleNodeSubmit);
-    edgeForm.addEventListener('submit', handleEdgeSubmit);
-    clearButton.addEventListener('click', clearGraph);
-    exportButton.addEventListener('click', exportGraph);
-    importButton.addEventListener('click', () => importInput.click());
-    importInput.addEventListener('change', (event) => {
-        handleImport(event.target.files);
-        importInput.value = '';
+function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+    editingObj = null;
+}
+
+function openAddMenu() {
+    document.getElementById('addMenuModal').style.display = 'flex';
+}
+
+function openGlobalSettings() {
+    document.getElementById('settingsModal').style.display = 'flex';
+}
+
+function setupDoubleClicks() {
+    const container = document.getElementById('diagram-wrapper');
+    // Mermaid Click (Single) -> Handled via global callback 
+    window.onNodeClick = (id) => openObjectModal('node', id);
+
+    // PAN / DRAG LOGIC (Simple mouse drag scroll)
+    let isDown = false;
+    let startX, startY, scrollLeft, scrollTop;
+
+    container.addEventListener('mousedown', (e) => {
+        // Only drag if not clicking a node/interactive element (approximated)
+        if (e.target.closest('.node') || e.target.closest('.edgeLabel')) return;
+        
+        isDown = true;
+        container.style.cursor = 'grabbing';
+        startX = e.pageX - container.offsetLeft;
+        startY = e.pageY - container.offsetTop;
+        scrollLeft = container.scrollLeft;
+        scrollTop = container.scrollTop;
     });
-    helpButton.addEventListener('click', () => helpDialog.showModal());
-    helpDialog.querySelector('[data-action="close"]').addEventListener('click', () => helpDialog.close());
 
-    // menu toggle
-    if (menuButton && appMenu) {
-        menuButton.addEventListener('click', (e) => {
-            const isOpen = appMenu.hasAttribute('hidden') === false;
-            if (isOpen) {
-                appMenu.setAttribute('hidden', '');
-                menuButton.setAttribute('aria-expanded', 'false');
-            } else {
-                appMenu.removeAttribute('hidden');
-                menuButton.setAttribute('aria-expanded', 'true');
+    container.addEventListener('mouseleave', () => {
+        isDown = false;
+        container.style.cursor = 'default';
+    });
+
+    container.addEventListener('mouseup', () => {
+        isDown = false;
+        container.style.cursor = 'default';
+    });
+
+    container.addEventListener('mousemove', (e) => {
+        if (!isDown) return;
+        e.preventDefault();
+        const x = e.pageX - container.offsetLeft;
+        const y = e.pageY - container.offsetTop;
+        const walkX = (x - startX) * 1; // scroll-fast
+        const walkY = (y - startY) * 1; 
+        container.scrollLeft = scrollLeft - walkX;
+        container.scrollTop = scrollTop - walkY;
+    });
+
+    // ROBUST DOUBLE CLICK
+    // Mermaid sucks single click events often. We will override.
+    container.addEventListener('click', (e) => {
+        // ... handled via native click binding derived from graph definition ...
+    });
+
+    container.addEventListener('dblclick', (e) => {
+        const nodeGroup = e.target.closest('.node');
+        if (nodeGroup) {
+            // New logic: ID is "flowchart-node_X-..."
+            // We need to extract X and lookup in window.visibleNodes
+            const match = nodeGroup.id.match(/node_(\d+)/);
+            if (match && window.visibleNodes) {
+                const idx = parseInt(match[1]);
+                const node = window.visibleNodes[idx];
+                if (node) {
+                    openObjectModal('node', node.id);
+                    e.stopPropagation();
+                }
             }
+        }
+    });
+
+}
+
+// --- 3. Navigation & Filtering ---
+
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    
+    document.getElementById('tab-' + tabId).classList.add('active');
+    document.querySelector(`button[onclick="switchTab('${tabId}')"]`).classList.add('active');
+
+    if (tabId === 'edit') renderGraph();
+}
+
+function toggleLayout() {
+    const isLR = document.getElementById('layoutSwitch').checked;
+    appState.newtSettings.layout = isLR ? "LR" : "TD";
+    saveState();
+    renderGraph();
+}
+
+function applyView(viewId, cardEl) {
+    appState.newtSettings.currentView = viewId;
+    
+    // UI Update
+    document.querySelectorAll('.view-card').forEach(c => c.classList.remove('active'));
+    if(cardEl) cardEl.classList.add('active');
+    else {
+        // find button for this view
+        // (implied for initial load)
+    }
+
+    saveState();
+    renderGraph(); // Re-render graph with filter
+}
+
+// --- 4. Logic & Rendering ---
+
+function renderAll() {
+    renderGraph();
+    renderList();
+    renderViewCards(); // Dynamic based on schema
+    document.getElementById('jsonDebugView').value = JSON.stringify(appState, null, 2);
+}
+
+// Filter Logic (From 02/04 Hybrid)
+function getFilteredData() {
+    const view = appState.newtSettings.currentView;
+    const allEntries = appState.entries;
+    const allEdges = appState.edges;
+
+    if (!view || view === 'all') {
+        return { nodes: allEntries, edges: allEdges };
+    }
+
+    // Filter Logic:
+    // If view matches an Axis Category (e.g. "Cloud"), show nodes with that X-Axis value
+    // Or if view matches a Y-Axis value.
+    
+    // Let's support filtering by top-level schema categories if they exist
+    // Or just simple filtering.
+    
+    // For this implementation, we will check if the Node's xAxis OR yAxis contains the view string.
+    const filteredNodes = allEntries.filter(n => {
+        const inX = (n.xAxis || []).includes(view);
+        const inY = (n.yAxis || []).includes(view);
+        return inX || inY;
+    });
+
+    const visibleIds = filteredNodes.map(n => n.id);
+    const filteredEdges = allEdges.filter(e => visibleIds.includes(e.source) && visibleIds.includes(e.target));
+
+    return { nodes: filteredNodes, edges: filteredEdges };
+}
+
+async function renderGraph() {
+    const element = document.getElementById('mermaid-view');
+    const { nodes, edges } = getFilteredData();
+    // Expose for Double-Click handler
+    window.visibleNodes = nodes;
+
+    const layout = appState.newtSettings.layout || "TD";
+
+    if (nodes.length === 0) {
+        element.innerHTML = `<div style="text-align:center;color:#999;margin-top:50px">No entries found for this view.<br>Add an object or switch views.</div>`;
+        return;
+    }
+
+    // MAP SAFE IDs (Fix for "Syntax Error" with old/dirty data)
+    const idMap = new Map();
+    nodes.forEach((n, i) => {
+        // Create a safe ID like "node_0", "node_1" to ensure Mermaid syntax validity
+        idMap.set(n.id, `node_${i}`);
+    });
+
+    let mmd = `graph ${layout}\n`;
+    mmd += `    classDef default fill:#fff,stroke:#333,stroke-width:1px,rx:5px,ry:5px;\n`;
+
+    nodes.forEach(node => {
+        const safeId = idMap.get(node.id); // Guaranteed to exist
+        
+        // Label Text
+        let label = node.title || node.id;
+        label = label.replace(/"/g, "'"); // Sanitize quotes for label
+        // Truncate
+        if(label.length > 25) label = label.substring(0, 22) + "...";
+
+        // Styling based on AAA "bubbleColor" if present
+        let styleClass = "";
+        if (node.style && node.style.bubbleColor) {
+            // Use safeId for the class definition too!
+            const fill = node.style.bubbleColor;
+            const text = node.style.textColor || '#000';
+            mmd += `    classDef cls_${safeId} fill:${fill},color:${text},stroke:#666;\n`;
+            styleClass = `:::cls_${safeId}`;
+        }
+
+        const nodeText = `"${label}"`;
+        mmd += `    ${safeId}[${nodeText}]${styleClass}\n`;
+        
+        // Setup click callback
+        // Use 'call' syntax to pass the ORIGINAL ID safely
+        // Escape quotes in the ID just in case
+        const safeOrigId = node.id.replace(/"/g, '\\"');
+        mmd += `    click ${safeId} call onNodeClick("${safeOrigId}") "Edit"\n`;
+    });
+
+    edges.forEach(edge => {
+        const sSafe = idMap.get(edge.source);
+        const tSafe = idMap.get(edge.target);
+
+        // Only draw edge if both nodes are in the current filtered view
+        if (sSafe && tSafe) {
+            const label = edge.label ? `|${edge.label.replace(/"/g, "'")}|` : "";
+            mmd += `    ${sSafe} -->${label} ${tSafe}\n`;
+        }
+    });
+
+    try {
+        const { svg } = await mermaid.render('gen-svg-' + Date.now(), mmd);
+        element.innerHTML = svg;
+    } catch(err) {
+        console.warn("Mermaid Render Error", err);
+        element.innerHTML = `<div style="color:red; padding:20px;">Render Error: ${err.message}<br><pre>${mmd}</pre></div>`;
+    }
+}
+
+function renderList() {
+    const tbody = document.getElementById('objectTableBody');
+    tbody.innerHTML = '';
+    
+    appState.entries.forEach(n => {
+        const tr = document.createElement('tr');
+        const xTags = (n.xAxis || []).map(t => `<span class="tag-badge">${t}</span>`).join('');
+        const yTags = (n.yAxis || []).map(t => `<span class="tag-badge" style="background:#dbeafe;color:#1e40af;">${t}</span>`).join('');
+
+        tr.innerHTML = `
+            <td><code>${n.id}</code></td>
+            <td><strong>${n.title || "Untitled"}</strong></td>
+            <td>${yTags}</td>
+            <td>${xTags}</td>
+            <td>
+                <button class="btn btn-secondary btn-sm" onclick="openObjectModal('node', '${n.id}')">Edit</button>
+            </td>
+        `;
+        // Row double click -> Edit
+        tr.ondblclick = () => openObjectModal('node', n.id);
+        tbody.appendChild(tr);
+    });
+}
+
+function renderViewCards() {
+    const container = document.getElementById('viewCardsContainer');
+    // Keep the "All" card
+    let html = `
+        <div class="view-card ${appState.newtSettings.currentView === 'all' ? 'active' : ''}" onclick="applyView('all', this)">
+            <h4>Everything <span class="info-icon">ℹ</span></h4>
+            <p>Show all entries.</p>
+        </div>
+    `;
+
+    // Generate cards from Y-Axis tags if available
+    const yOptions = appState.yAxis || [];
+    yOptions.forEach(opt => {
+         const isActive = appState.newtSettings.currentView === opt ? 'active' : '';
+         html += `
+            <div class="view-card ${isActive}" onclick="applyView('${opt}', this)">
+                <h4>${opt}</h4>
+                <p>Filter by classification.</p>
+            </div>
+         `;
+    });
+
+    // We can also add X-Axis groups
+    // But let's keep it simple for now to avoid specific "Contracting" hardcoding if schema changes.
+
+    container.innerHTML = html;
+}
+
+// --- 5. Modal & Form Logic ---
+
+function processAdd(type) {
+    document.getElementById('addMenuModal').style.display = 'none';
+    if (type === 'node') {
+        const id = "n" + Date.now().toString(36);
+        const newEntry = {
+            id: id,
+            title: "New Entry",
+            description: "",
+            xAxis: [],
+            yAxis: [],
+            style: { bubbleColor: "#ffffff" },
+            properties: { type: "generic" },
+            customProps: {}
+        };
+        appState.entries.push(newEntry);
+        saveState();
+        renderAll();
+        openObjectModal('node', id);
+    } else {
+        if(appState.entries.length < 2) return alert("You need at least two nodes to create an edge.");
+        const id = "e" + Date.now().toString(36);
+        const newEdge = {
+            id: id,
+            source: appState.entries[0].id,
+            target: appState.entries[1].id,
+            label: ""
+        };
+        appState.edges.push(newEdge);
+        saveState();
+        renderGraph();
+        openObjectModal('edge', id);
+    }
+}
+
+function openObjectModal(kind, id) {
+    editingObj = { kind, id };
+    const modal = document.getElementById('objectModal');
+    
+    // UI Elements
+    const nameInput = document.getElementById('objName');
+    const descInput = document.getElementById('objDesc');
+    const nodeConfig = document.getElementById('nodeConfigSection');
+    const edgeConfig = document.getElementById('edgeConfigSection');
+    const descGroup = document.getElementById('descGroup');
+
+    if (kind === 'node') {
+        const n = appState.entries.find(x => x.id === id);
+        if (!n) return;
+        ensureLPGStructure(n);
+
+        document.getElementById('objModalTitle').innerText = "Edit Node Entry";
+        nodeConfig.style.display = 'block';
+        edgeConfig.style.display = 'none';
+        descGroup.style.display = 'block';
+        
+        // New LPG Sections
+        document.getElementById('nodeTypeGroup').style.display = 'block';
+        document.getElementById('customPropsGroup').style.display = 'block';
+
+        nameInput.value = n.title || "";
+        descInput.value = n.description || "";
+        document.getElementById('nodeColorPicker').value = (n.style && n.style.bubbleColor) ? n.style.bubbleColor : "#ffffff";
+        
+        // Type Select
+        const typeSelect = document.getElementById('nodeTypeSelect');
+        typeSelect.value = (n.properties && n.properties.type) ? n.properties.type : "generic";
+
+        // Custom Props Render
+        renderCustomProps(n.customProps);
+
+        // Generate Y-Axis Select
+        const ySelect = document.getElementById('yAxisSelect');
+        ySelect.innerHTML = '<option value="">-- None --</option>';
+        (appState.yAxis || []).forEach(opt => {
+            const isSel = (n.yAxis && n.yAxis.includes(opt));
+            ySelect.add(new Option(opt, opt, false, isSel));
         });
-        // close menu when clicking outside
-        document.addEventListener('click', (e) => {
-            if (!appMenu) return;
-            const path = e.composedPath ? e.composedPath() : (e.path || []);
-            if (!path.includes(appMenu) && e.target !== menuButton && !menuButton.contains(e.target)) {
-                appMenu.setAttribute('hidden', '');
-                menuButton.setAttribute('aria-expanded', 'false');
-            }
+
+        // Generate X-Axis Checkboxes
+        const xContainer = document.getElementById('xAxisContainer');
+        xContainer.innerHTML = '';
+        const xDefs = appState.xAxis || {};
+        const hasXDefs = Array.isArray(xDefs) ? xDefs.length > 0 : Object.keys(xDefs).length > 0;
+
+        if (!hasXDefs) {
+             xContainer.innerHTML = '<div style="color:#999;font-style:italic;padding:5px;">No categories defined. Import a schema JSON to enable tagging.</div>';
+        }
+        
+        // Handle if xDefs is Array (legacy?) or Object (Categorized)
+        if (Array.isArray(xDefs)) {
+             // Fallback if schema is simple array
+             xDefs.forEach(opt => {
+                const checked = (n.xAxis && n.xAxis.includes(opt));
+                renderCheckbox(xContainer, opt, opt, checked);
+             });
+        } else {
+            // Categorized Object
+            Object.keys(xDefs).forEach(cat => {
+                const header = document.createElement('div');
+                header.style.cssText = "grid-column: 1/-1; font-weight:bold; color:#666; margin-top:5px; font-size:0.8rem;";
+                header.innerText = cat;
+                xContainer.appendChild(header);
+                
+                const opts = xDefs[cat] || [];
+                opts.forEach(opt => {
+                    const checked = (n.xAxis && n.xAxis.includes(opt));
+                    renderCheckbox(xContainer, opt, opt, checked);
+                });
+
+            });
+        }
+
+    } else {
+        // Edge
+        const e = appState.edges.find(x => x.id === id);
+        if (!e) return;
+
+        document.getElementById('objModalTitle').innerText = "Edit Relationship (Edge)";
+        nodeConfig.style.display = 'none';
+        edgeConfig.style.display = 'block';
+        descGroup.style.display = 'block'; // edges can have descriptions? sure.
+
+        nameInput.value = e.label || "";
+        descInput.value = ""; 
+
+        // Populate Source/Target
+        const sSel = document.getElementById('edgeSourceSelect');
+        const tSel = document.getElementById('edgeTargetSelect');
+        sSel.innerHTML = ''; tSel.innerHTML = '';
+        
+        appState.entries.forEach(n => {
+            sSel.add(new Option(n.title || n.id, n.id, false, n.id === e.source));
+            tSel.add(new Option(n.title || n.id, n.id, false, n.id === e.target));
         });
     }
 
-    // toggle the code area
-    if (toggleCode && codeArea) {
-        toggleCode.addEventListener('click', () => {
-            const expanded = codeArea.classList.toggle('expanded');
-            toggleCode.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-            toggleCode.textContent = expanded ? '-' : '+ Show .mmd';
-        });
+    modal.style.display = 'flex';
+}
+
+function renderCheckbox(container, label, value, checked) {
+    const div = document.createElement('label');
+    div.className = "checkbox-item";
+    div.innerHTML = `<input type="checkbox" value="${value}" ${checked ? "checked" : ""}> ${label}`;
+    container.appendChild(div);
+}
+
+function saveObjectChanges() {
+    if (!editingObj) return;
+    const nameVal = document.getElementById('objName').value;
+    const descVal = document.getElementById('objDesc').value;
+
+    if (editingObj.kind === 'node') {
+        const n = appState.entries.find(x => x.id === editingObj.id);
+        if (n) {
+            n.title = nameVal;
+            n.description = descVal;
+            if(!n.style) n.style = {};
+            n.style.bubbleColor = document.getElementById('nodeColorPicker').value;
+
+            // LPG Props
+            ensureLPGStructure(n);
+            n.properties.type = document.getElementById('nodeTypeSelect').value;
+            
+            // Y-Axis
+            const yVal = document.getElementById('yAxisSelect').value;
+            n.yAxis = yVal ? [yVal] : [];
+
+            // X-Axis
+            const checkboxes = document.querySelectorAll('#xAxisContainer input:checked');
+            n.xAxis = Array.from(checkboxes).map(cb => cb.value);
+        }
+    } else {
+        const e = appState.edges.find(x => x.id === editingObj.id);
+        if (e) {
+            e.label = nameVal;
+            e.source = document.getElementById('edgeSourceSelect').value;
+            e.target = document.getElementById('edgeTargetSelect').value;
+        }
     }
 
-    // copy mermaid code to clipboard
-    if (copyCode && mermaidCode) {
-        copyCode.addEventListener('click', async () => {
-            try {
-                await navigator.clipboard.writeText(mermaidCode.value || '');
-                const orig = copyCode.textContent;
-                copyCode.textContent = 'Copied!';
-                setTimeout(() => { copyCode.textContent = orig; }, 1400);
-            } catch (err) {
-                console.warn('Copy failed', err);
+    saveState();
+    renderAll();
+    closeModal('objectModal');
+}
+
+// --- Custom Props Helpers ---
+function renderCustomProps(props) {
+    const container = document.getElementById('customPropsContainer');
+    container.innerHTML = '';
+    if(!props) return;
+    
+    Object.keys(props).forEach(key => {
+        const div = document.createElement('div');
+        div.style.cssText = "display:flex; justify-content:space-between; font-size:0.85rem; padding:2px; border-bottom:1px solid #eee;";
+        div.innerHTML = `
+            <span><b>${key}:</b> ${props[key]}</span>
+            <span style="color:red; cursor:pointer;" onclick="deleteCustomProp('${key}')">&times;</span>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function addCustomProp() {
+    if(!editingObj || editingObj.kind !== 'node') return;
+    const n = appState.entries.find(x => x.id === editingObj.id);
+    if (!n) return;
+    ensureLPGStructure(n);
+
+    const k = document.getElementById('newPropKey').value.trim();
+    const v = document.getElementById('newPropVal').value.trim();
+    if(k) {
+        n.customProps[k] = v;
+        renderCustomProps(n.customProps);
+        document.getElementById('newPropKey').value = '';
+        document.getElementById('newPropVal').value = '';
+    }
+}
+
+// Make global so onclick works
+window.deleteCustomProp = function(key) {
+    if(!editingObj || editingObj.kind !== 'node') return;
+    const n = appState.entries.find(x => x.id === editingObj.id);
+    if (n && n.customProps) {
+        delete n.customProps[key];
+        renderCustomProps(n.customProps);
+    }
+};
+
+function deleteCurrentObject() {
+    closeModal('objectModal');
+}
+
+function deleteCurrentObject() {
+    if (!editingObj || !confirm("Delete this object?")) return;
+    if (editingObj.kind === 'node') {
+        appState.entries = appState.entries.filter(n => n.id !== editingObj.id);
+        // Clean edges
+        appState.edges = appState.edges.filter(e => e.source !== editingObj.id && e.target !== editingObj.id);
+    } else {
+        appState.edges = appState.edges.filter(e => e.id !== editingObj.id);
+    }
+    saveState();
+    renderAll();
+    closeModal('objectModal');
+}
+
+// --- 6. I/O ---
+
+function importJSON(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const json = JSON.parse(e.target.result);
+            if (!json.entries && !json.nodes) throw new Error("Invalid structure");
+            
+            // Allow importing either generic NEWT format (03) or AAA format (04)
+            // If it has 'nodes' but not 'entries', map it.
+            if(json.nodes && !json.entries) {
+                json.entries = json.nodes.map(n => ({
+                    id: n.id,
+                    title: n.label || n.name,
+                    description: n.description,
+                    xAxis: n.tags || [],
+                    yAxis: [],
+                    style: { bubbleColor: n.color || "#fff" }
+                }));
             }
-        });
-    }
+            if(!json.edges) json.edges = [];
 
-    render();
-})();
+            // Merge safely
+            appState = {
+                ...appState,
+                ...json,
+                entries: json.entries || appState.entries,
+                edges: json.edges || appState.edges
+            };
+
+            // Reset view
+            appState.newtSettings.currentView = 'all';
+
+            saveState();
+            renderAll();
+            closeModal('settingsModal');
+            alert(`Successfully imported ${appState.entries.length} entries.`);
+        } catch (err) {
+            alert("Import failed: " + err.message);
+        }
+    };
+    reader.readAsText(file);
+}
+
+function exportJSON() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+    const dlAnchorElem = document.createElement('a');
+    dlAnchorElem.setAttribute("href", dataStr);
+    dlAnchorElem.setAttribute("download", `NEWT_${Date.now()}.json`);
+    dlAnchorElem.click();
+}
