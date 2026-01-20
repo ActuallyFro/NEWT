@@ -1,0 +1,77 @@
+graph LR
+    Car[Car]
+    
+    %% Major Systems
+    Car --- Powertrain[Powertrain System]
+    Car --- Electrical[Electrical System]
+    Car --- Chassis[Chassis System]
+    Car --- Braking[Braking System]
+    Car --- HVAC[HVAC System]
+    Car --- Safety[Safety System]
+    Car --- Infotainment[Infotainment System]
+    
+    %% Powertrain Subsystems
+    Powertrain --- Engine[Engine]
+    Powertrain --- Transmission[Transmission]
+    Powertrain --- Drivetrain[Drivetrain]
+    
+    Engine --- Cylinders[Cylinders]
+    Engine --- Pistons[Pistons]
+    Engine --- Crankshaft[Crankshaft]
+    Engine --- Camshaft[Camshaft]
+    Engine --- ValveTrain[Valve Train]
+    
+    Transmission --- Gearbox[Gearbox]
+    Transmission --- Clutch[Clutch]
+    Transmission --- TorqueConverter[Torque Converter]
+    
+    %% Electrical Subsystems
+    Electrical --- Battery[Battery]
+    Electrical --- Alternator[Alternator]
+    Electrical --- StarterMotor[Starter Motor]
+    Electrical --- WiringHarness[Wiring Harness]
+    Electrical --- ECU[ECU]
+    
+    Battery --- BatteryCells[Battery Cells]
+    ECU --- Sensors[Sensors]
+    ECU --- Controllers[Controllers]
+    
+    %% Chassis Subsystems
+    Chassis --- Frame[Frame]
+    Chassis --- Suspension[Suspension]
+    Chassis --- Wheels[Wheels & Tires]
+    
+    Suspension --- Struts[Struts]
+    Suspension --- Springs[Springs]
+    Suspension --- ShockAbsorbers[Shock Absorbers]
+    
+    Wheels --- Tires[Tires]
+    Wheels --- Rims[Rims]
+    
+    %% Braking Subsystems
+    Braking --- BrakePedal[Brake Pedal]
+    Braking --- MasterCylinder[Master Cylinder]
+    Braking --- BrakeLines[Brake Lines]
+    Braking --- Calipers[Calipers]
+    Braking --- BrakePads[Brake Pads]
+    Braking --- Rotors[Rotors]
+    
+    %% Multiple Dependencies Example
+    Battery -.- Infotainment
+    Battery -.- Safety
+    Battery -.- StarterMotor
+    Engine -.- Alternator
+    
+    %% HVAC Subsystems
+    HVAC --- Compressor[Compressor]
+    HVAC --- Evaporator[Evaporator]
+    HVAC --- Blower[Blower Motor]
+    
+    %% Safety Subsystems
+    Safety --- Airbags[Airbags]
+    Safety --- ABS[ABS Module]
+    Safety --- SeatBelts[Seat Belts]
+    
+    %% Infotainment
+    Infotainment --- Display[Display Screen]
+    Infotainment --- Speakers[Speakers]
