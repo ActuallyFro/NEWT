@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GML Editor</title>
+    <!-- Mermaid JS -->
+    <script src="scripts/mermaid.min.js"></script>
+    
+    <style>
+        /* CSS Variables from index.css */
+        :root {
+            --background: #faf8f4;
+            --foreground: #3a352f;
+            --card: #f9f6f2; 
+            --card-foreground: #3a352f;
+            --primary: #238fa3; 
+            --primary-foreground: #faf8f4;
+            --secondary: #e6e0d6;
+            --secondary-foreground: #4a4540;
+            --muted: #e8e3dd;
+            --muted-foreground: #7d7065;
+            --accent: #e37e3d;
+            --accent-foreground: #faf8f4;
+            --destructive: #d32f2f;
+            --destructive-foreground: #faf8f4;
+            --border: #d6cfc5;
+            --input: #e3ded6;
+            --ring: #238fa3;
+            --radius: 0.5rem;
+            --canvas-bg: #f4f1e9;
+            --canvas-grid: #dcd6cd;
+            --canvas-node: #faf8f4;
+            --canvas-node-border: #b3a99c;
+        }
+
+        /* Base Styles */
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--background);
+            color: var(--foreground);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            height: 100dvh; /* Fix for mobile browser address bars */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        * { box-sizing: border-box; }
+
+        /* Icon Utility */
+        svg.icon {
+            width: 1.25em;
+            height: 1.25em;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Layout */
+        header {
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: var(--card);
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Canvas Styles */
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background-color: var(--canvas-bg);
+            background-image: radial-gradient(var(--canvas-grid) 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow: auto;
+            cursor: grab;
+            user-select: none;
+        }
+        .canvas-container.connecting { cursor: crosshair; }
+
+        .gml-node {
+            position: absolute;
+            background-color: var(--canvas-node);
+            border: 2px solid var(--canvas-node-border);
+            padding: 0.5rem 1rem;
+            border-radius: var(--radius);
+            min-width: 120px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transition: box-shadow 0.2s, border-color 0.2s;
+            z-index: 10;
+            pointer-events: auto;
+        }
+        .gml-node:hover { border-color: var(--primary); }
+        .gml-node.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(35, 143, 163, 0.2);
+        }
+
+        /* Content inside node for rotation handling */
+        .gml-node-content {
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* SVG Layer */
+        .edges-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: visible;
+            z-index: 5;
+        }
+
+        /* Nodes Layer Container */
+        #nodes-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            min-height: 2000px;
+            min-width: 2000px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .edge-path {
+            stroke: var(--foreground);
+            stroke-width: 2;
+            fill: none;
+            pointer-events: visibleStroke;
+            cursor: pointer;
+            transition: stroke 0.2s;
+        }
+        .edge-path:hover { stroke: var(--primary); stroke-width: 3; }
+        .edge-path.selected { stroke: var(--primary); stroke-width: 3; }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal {
+            background-color: var(--background);
+            padding: 1.5rem;
+            border-radius: var(--radius);
+            width: 450px;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .modal-header {
+            font-weight: 600;
+            font-size: 1.125rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .form-group { margin-bottom: 0.5rem; }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.25rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background-color: var(--background);
+            font-family: inherit;
+        }
+
+        /* Properties Table in Modal */
+        .props-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+        }
+        .props-table th, .props-table td {
+            border: 1px solid var(--border);
+            padding: 0.25rem;
+            text-align: left;
+        }
+        .props-table input {
+            border: none;
+            background: transparent;
+            padding: 0.25rem;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: var(--radius);
+            border: 1px solid transparent;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+        .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.875rem; }
+        .btn-primary { background-color: var(--primary); color: var(--primary-foreground); }
+        .btn-secondary { background-color: var(--secondary); color: var(--secondary-foreground); }
+        .btn-danger { background-color: var(--destructive); color: var(--destructive-foreground); }
+        .btn-ghost { background-color: transparent; color: var(--foreground); }
+        .btn-ghost:hover { background-color: var(--secondary); }
+        .btn-icon { padding: 0.5rem; }
+
+        .toolbar {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.5rem;
+            display: flex;
+            gap: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 20;
+        }
+
+        /* Navigation */
+        .tabs { display: flex; gap: 0.5rem; }
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--muted-foreground);
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            font-weight: 500;
+        }
+        .tab-btn.active {
+            color: var(--foreground);
+            border-bottom-color: var(--primary);
+        }
+
+        /* Views */
+        .view-pane {
+            flex: 1;
+            padding: 1rem;
+            overflow: auto;
+            background-color: white;
+            display: none;
+            position: relative; /* Contain absolute children like toolbar */
+        }
+        /* Specific Tab Layouts */
+        #editor-tab.active {
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            overflow: hidden;
+        }
+        #list-tab.active, #code-tab.active {
+            display: block;
+        }
+
+        .code-view {
+            padding: 1rem;
+            background-color: #1a1a1a;
+            color: #eee;
+            font-family: monospace;
+            border-radius: var(--radius);
+            white-space: pre-wrap;
+            height: 100%;
+            overflow: auto;
+        }
+
+        /* Table View */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .data-table th, .data-table td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table th { font-weight: 600; background-color: var(--card); }
+        .data-table tr:hover { background-color: var(--canvas-bg); }
+
+        /* Hamburger Menu */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            right: 0;
+            background-color: var(--card);
+            min-width: 200px;
+            box-shadow: 0 8px 16px 0 rgba(0,0,0,0.2);
+            z-index: 50;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.5rem 0;
+        }
+        .dropdown-content.show { display: block; }
+        .dropdown-content button {
+            color: var(--foreground);
+            padding: 0.75rem 1rem;
+            text-decoration: none;
+            display: block;
+            width: 100%;
+            text-align: left;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+        .dropdown-content button:hover { background-color: var(--secondary); }
+        /* Disable hover-to-open: dropdown should only show when the button toggles the 'show' class via click. */
+        /* The .dropdown-content.show rule (defined above) controls visibility when clicked. */
+
+        /* Modal Footer navigation */
+        .modal-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+            <h1>
+                GML Editor
+            </h1>
+            <div class="tabs">
+                <button class="tab-btn active" onclick="app.switchTab('editor')">Editor</button>
+                <button class="tab-btn" onclick="app.switchTab('list')">List</button>
+                <button class="tab-btn" onclick="app.switchTab('code')">Code</button>
+            </div>
+        </div>
+        
+        <div class="dropdown">
+            <button class="btn btn-ghost btn-icon" onclick="document.getElementById('main-menu').classList.toggle('show')">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"/>
+                    <line x1="3" y1="12" x2="21" y2="12"/>
+                    <line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+            </button>
+            <div id="main-menu" class="dropdown-content">
+                <button onclick="app.openSettings()">Advanced Settings</button>
+                <button onclick="app.exportGraph()">Export JSON</button>
+                <button onclick="document.getElementById('file-upload').click()">Import JSON</button>
+                <div style="border-top: 1px solid var(--border); margin: 0.5rem 0;"></div>
+                <button onclick="app.clearGraph()" style="color: var(--destructive)">Clear Storage</button>
+                <div style="padding: 0.5rem 1rem; font-size: 0.75rem; color: var(--muted-foreground); text-align: center; border-top: 1px solid var(--border); margin-top: 0.5rem;">
+                    v1.0.0
+                </div>
+            </div>
+        </div>
+        <!-- Hidden file input -->
+        <input type="file" id="file-upload" style="display: none" onchange="app.importGraph(this)" accept=".json">
+    </header>
+
+    <div class="main-container">
+        <!-- Editor Tab -->
+        <div id="editor-tab" class="view-pane">
+            <div class="toolbar">
+                <button class="btn btn-ghost btn-icon" title="Add Node" onclick="app.openNewNodeModal()">
+                    <svg class="icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                    <span style="font-size: 0.8rem; font-weight: 600;">Node</span>
+                </button>
+                <div style="width: 1px; height: 1.5rem; background: var(--border);"></div>
+                <button class="btn btn-ghost btn-icon" title="Add Edge" onclick="app.openNewEdgeModal()">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="19" r="3"></circle><line x1="8.59" y1="16.41" x2="15.41" y2="7.59"></line></svg>
+                    <span style="font-size: 0.8rem; font-weight: 600;">Edge</span>
+                </button>
+            </div>
+            
+            <!-- Editor Surface with Pan/Zoom -->
+            <div id="editor-viewport" style="flex: 1; overflow: hidden; position: relative; background-color: var(--canvas-bg); cursor: grab;">
+                <div id="editor-content" style="transform-origin: 0 0; width: 100%; height: 100%; padding: 2rem; box-sizing: border-box;">
+                     <!-- Mermaid SVG injected here -->
+                </div>
+
+                <!-- HUD -->
+                <div class="hud-controls" style="position: absolute; bottom: 1rem; right: 1rem; display: flex; flex-direction: column; gap: 0.5rem; z-index: 100;">
+                     <div class="hud-group" style="display: flex; gap: 0.25rem; background: var(--card); padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+                        <button class="btn btn-sm btn-ghost btn-icon" onclick="app.zoomIn()" title="Zoom In">+</button>
+                        <button class="btn btn-sm btn-ghost btn-icon" onclick="app.resetZoom()" title="Reset Zoom">1:1</button>
+                        <button class="btn btn-sm btn-ghost btn-icon" onclick="app.zoomOut()" title="Zoom Out">-</button>
+                     </div>
+                     <div class="hud-group" style="display: flex; gap: 0.25rem; background: var(--card); padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+                         <button class="btn btn-sm btn-ghost" onclick="app.downloadPNG()" title="Download PNG" style="font-size: 0.75rem;">PNG</button>
+                         <button class="btn btn-sm btn-ghost" onclick="app.downloadSVG()" title="Download SVG" style="font-size: 0.75rem;">SVG</button>
+                     </div>
+                </div>
+            </div>
+            <!-- Sheets Bar -->
+            <div id="sheets-bar" style="height: 40px; background: #eaeaec; border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 0.5rem; gap: 0.25rem; overflow-x: auto; flex-shrink: 0;">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+        
+        <!-- List Tab -->
+        <div id="list-tab" class="view-pane">
+            <h2 style="margin-top:0">Objects Table</h2>
+            <div id="objects-table-container"></div>
+        </div>
+
+        <!-- Code Tab -->
+        <div id="code-tab" class="view-pane">
+             <div style="display: flex; justify-content: space-between; margin-bottom: 1rem; align-items: center;">
+                <h3>Mermaid Code</h3>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn btn-sm btn-secondary" onclick="app.copyCodeToClipboard()">
+                        <svg class="icon" style="width: 14px; height: 14px; margin-right: 4px;"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                        Copy
+                    </button>
+                    <button class="btn btn-sm btn-ghost" onclick="app.refreshCode()">Refresh</button>
+                </div>
+            </div>
+            <pre class="code-view" id="code-view"></pre>
+        </div>
+    </div>
+
+    <!-- Node Modal -->
+    <div id="node-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>Edit Node</span>
+                <button class="btn btn-ghost btn-icon" onclick="app.closeModals()" title="Close">
+                    <svg class="icon" style="transform: rotate(-90deg)"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="form-group">
+                <label>Label</label>
+                <input type="text" id="node-label">
+            </div>
+            <div class="form-group">
+                <label>Shape / Type</label>
+                <select id="node-shape">
+                    <option value="rectangle">Rectangle [ ]</option>
+                    <option value="rounded">Rounded ( )</option>
+                    <option value="circle">Circle (( ))</option>
+                    <option value="diamond">Diamond { }</option>
+                    <option value="asymmetric">Flag > ]</option>
+                    <option value="cylinder">Database [( )]</option>
+                    <option value="cloud">Cloud ) (</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Color</label>
+                <div style="display:flex; gap: 0.5rem;">
+                    <select id="node-color" style="flex:1" onchange="app.handleColorSelect()">
+                        <option value="#f8f4e8">Cream (Default)</option>
+                        <option value="#fef3c7">Amber</option>
+                        <option value="#fce7f3">Pink</option>
+                        <option value="#dbeafe">Blue</option>
+                        <option value="#d1fae5">Green</option>
+                        <option value="#e9d5ff">Purple</option>
+                        <option value="#e2e8f0">Gray</option>
+                        <option value="custom">Custom Color...</option>
+                    </select>
+                    <input type="color" id="node-color-picker" style="width: 50px; padding: 0.25rem; height: 38px; display: none;" onchange="app.handleColorPicker()">
+                </div>
+            </div>
+
+            <!-- Advanced (Architecture) -->
+            <details class="form-group" style="border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem;">
+                <summary style="cursor: pointer; font-size: 0.875rem; font-weight: 500;">Advanced (Architecture)</summary>
+                <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div>
+                        <label style="font-size: 0.8rem;" title="Defines the architectural role of the component">Type</label>
+                        <select id="node-arch-type" title="Defines the architectural role of the component">
+                            <option value="service">Service</option>
+                            <option value="group">Group</option>
+                            <option value="junction">Junction</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-size: 0.8rem;" title="Select the icon to represent this service">Icon</label>
+                        <select id="node-icon">
+                            <option value="">(Default / None)</option>
+                            <option value="server">Server</option>
+                            <option value="database">Database</option>
+                            <option value="cloud">Cloud</option>
+                            <option value="internet">Internet</option>
+                            <option value="user">User</option>
+                            <option value="mobile">Mobile</option>
+                            <option value="laptop">Laptop</option>
+                            <option value="tablet">Tablet</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-size: 0.8rem;" title="Group this node belongs to">Parent Group</label>
+                        <select id="node-parent-group" title="Group this node belongs to">
+                            <option value="">(None)</option>
+                        </select>
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Properties (LPG) -->
+            <div class="form-group">
+                <label>Properties (Key / Value)</label>
+                <table class="props-table" id="node-props-table">
+                    <!-- Dynamic rows -->
+                </table>
+                <button class="btn btn-sm btn-secondary" style="width:100%; margin-top: 0.5rem;" onclick="app.addNodeProp()">+ Add Property</button>
+            </div>
+
+            <div class="modal-footer">
+                <div style="display: flex; gap: 0.25rem;">
+                    <button class="btn btn-secondary btn-icon" onclick="app.prevObject()" title="Previous Node">&lt;</button>
+                    <button class="btn btn-secondary btn-icon" onclick="app.nextObject()" title="Next Node">&gt;</button>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn btn-danger" onclick="app.deleteSelectedNode()">Delete</button>
+                    <button class="btn btn-primary" onclick="app.saveNode()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edge Modal -->
+    <div id="edge-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>Edit Edge</span>
+                <button class="btn btn-ghost btn-icon" onclick="app.closeModals()" title="Close">
+                    <svg class="icon" style="transform: rotate(-90deg)"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="form-group">
+                <label>Label</label>
+                <input type="text" id="edge-label">
+            </div>
+            <div class="form-group">
+                <label>Source Node</label>
+                <select id="edge-source"></select>
+            </div>
+            <div class="form-group">
+                <label>Target Node</label>
+                <select id="edge-target"></select>
+            </div>
+            <div class="form-group">
+                <label>Style</label>
+                <select id="edge-style">
+                    <option value="solid">Solid</option>
+                    <option value="dotted">Dotted</option>
+                    <option value="thick">Thick</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Arrow Direction</label>
+                <select id="edge-arrow">
+                    <option value="forward">Forward</option>
+                    <option value="backward">Backward</option>
+                    <option value="both">Both</option>
+                    <option value="none">None</option>
+                </select>
+            </div>
+
+            <div class="modal-footer">
+                <div></div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn btn-danger" onclick="app.deleteSelectedEdge()">Delete</button>
+                    <button class="btn btn-primary" onclick="app.saveEdge()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>Advanced Settings</span>
+                <button class="btn btn-ghost btn-icon" onclick="app.closeModals()" title="Close">
+                    <svg class="icon" style="transform: rotate(90deg)"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="form-group">
+                <label>Diagram Type</label>
+                <select id="setting-type" onchange="app.saveSettings()">
+                    <option value="graph">Graph (Flowchart)</option>
+                    <option value="architecture-beta">Architecture (Beta)</option>
+                    <option value="stateDiagram">State Diagram</option>
+                    <option value="classDiagram">Class Diagram</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Direction</label>
+                <select id="setting-dir" onchange="app.saveSettings()">
+                    <option value="TB">Top -> Bottom</option>
+                    <option value="LR">Left -> Right</option>
+                    <option value="BT">Bottom -> Top</option>
+                    <option value="RL">Right -> Left</option>
+                </select>
+            </div>
+            
+            <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); display: flex; justify-content: space-between;">
+                <span>GML Editor</span>
+                <span>v1.0.0</span>
+            </div>
+            <div class="form-group">
+                <p style="font-size: 0.8rem; color: var(--muted-foreground);">
+                    Note: Changing these settings affects the generated Mermaid code. 
+                    Canvas positions are preserved but the code generation strategy changes.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" style="width: 100%" onclick="app.closeModals()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Store / State Management ---
+        const DEFAULT_SETTINGS = {
+            diagramType: 'graph',
+            direction: 'TB',
+        };
+        const STORAGE_KEY = 'gml-editor-graph-spa-v2';
+
+        class GMLStore {
+            constructor() {
+                this.state = this.loadFromStorage();
+                this.selectedNodeId = null;
+                this.selectedEdgeId = null;
+                this.generateId = (prefix) => prefix + '_' + Math.random().toString(36).substr(2, 5);
+            }
+
+            loadFromStorage() {
+                try {
+                    let stored = localStorage.getItem(STORAGE_KEY);
+                    let data = stored ? JSON.parse(stored) : null;
+
+                    // Migration: If no 'sheets', migrate single-graph structure
+                    if (!data || !data.sheets) {
+                        const oldNodes = data?.nodes || [];
+                        const oldEdges = data?.edges || [];
+                        const oldSettings = data?.settings || DEFAULT_SETTINGS;
+                        
+                        // Create default sheet with migrated data
+                        const initialSheet = {
+                            id: 'sheet_default',
+                            name: 'Main Diagram',
+                            nodes: oldNodes,
+                            edges: oldEdges,
+                            diagramType: oldSettings.diagramType || 'graph',
+                            direction: oldSettings.direction || 'TB'
+                        };
+
+                        data = {
+                            activeSheetId: 'sheet_default',
+                            sheets: [initialSheet]
+                        };
+                    }
+                    return data;
+                } catch (e) {
+                    console.error('Migration/Load Error:', e);
+                    // Fallback reset
+                    return {
+                        activeSheetId: 'sheet_default',
+                        sheets: [{ id: 'sheet_default', name: 'Main Diagram', nodes: [], edges: [], diagramType: 'graph', direction: 'TB' }]
+                    };
+                }
+            }
+
+            // --- Getters for Active Sheet ---
+            get activeSheet() {
+                return this.state.sheets.find(s => s.id === this.state.activeSheetId) || this.state.sheets[0];
+            }
+            get nodes() { return this.activeSheet.nodes; }
+            get edges() { return this.activeSheet.edges; }
+            get settings() { 
+                // Expose settings object for compatibility with code that expects store.settings.direction
+                return { 
+                    diagramType: this.activeSheet.diagramType, 
+                    direction: this.activeSheet.direction 
+                }; 
+            }
+
+            save() {
+                console.log('[DEBUG] Saving state. Sheet:', this.activeSheet.name);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+                app.render();
+            }
+
+            // --- Sheet Management ---
+            addSheet(name = 'New Sheet') {
+                const newSheet = {
+                    id: this.generateId('sheet'),
+                    name: name,
+                    nodes: [],
+                    edges: [],
+                    diagramType: 'graph',
+                    direction: 'TB'
+                };
+                this.state.sheets.push(newSheet);
+                this.state.activeSheetId = newSheet.id;
+                this.save();
+                return newSheet;
+            }
+
+            switchSheet(id) {
+                if (this.state.sheets.some(s => s.id === id)) {
+                    this.state.activeSheetId = id;
+                    this.selectedNodeId = null;
+                    this.selectedEdgeId = null;
+                    this.save();
+                }
+            }
+
+            deleteSheet(id) {
+                if (this.state.sheets.length <= 1) {
+                    alert('Cannot delete the last sheet.');
+                    return;
+                }
+                const idx = this.state.sheets.findIndex(s => s.id === id);
+                if (idx > -1) {
+                    this.state.sheets.splice(idx, 1);
+                    // If we deleted active sheet, switch to the one before it or 0
+                    if (this.state.activeSheetId === id) {
+                        this.state.activeSheetId = this.state.sheets[Math.max(0, idx - 1)].id;
+                    }
+                    this.save();
+                }
+            }
+
+            renameSheet(id, newName) {
+                const sheet = this.state.sheets.find(s => s.id === id);
+                if (sheet) {
+                    sheet.name = newName;
+                    this.save(); // Only logic update, render usually handled by caller or save
+                }
+            }
+
+            // --- Node/Edge Operations (Proxy to Active Sheet) ---
+
+            addNode(x, y, label = 'Node') {
+                console.log('[DEBUG] Store.addNode called with:', x, y, label);
+                const newNode = {
+                    id: this.generateId('node'),
+                    label, x, y,
+                    width: 120, height: 60,
+                    shape: 'rectangle',
+                    color: '#f8f4e8', textColor: '#1a1a1a',
+                    properties: []
+                };
+                this.nodes.push(newNode); // Use getter
+                console.log('[DEBUG] Node added. Total nodes:', this.nodes.length);
+                this.save();
+                return newNode;
+            }
+
+            updateNode(id, updates) {
+                const node = this.nodes.find(n => n.id === id);
+                if (node) { Object.assign(node, updates); this.save(); }
+            }
+            
+            deleteNode(id) {
+                // Modifying the array in place via getter logic reference is tricky if we reassign
+                // But this.nodes returns the array reference.
+                // We cannot do `this.nodes = ...` because it's a getter.
+                // We must operate on this.activeSheet
+                const sheet = this.activeSheet;
+                sheet.nodes = sheet.nodes.filter(n => n.id !== id);
+                sheet.edges = sheet.edges.filter(e => e.sourceId !== id && e.targetId !== id);
+                if (this.selectedNodeId === id) this.selectedNodeId = null;
+                this.save();
+            }
+
+            addEdge(sourceId, targetId) {
+                const exists = this.edges.some(e => 
+                    (e.sourceId === sourceId && e.targetId === targetId) ||
+                    (e.sourceId === targetId && e.targetId === sourceId)
+                );
+                if (exists || sourceId === targetId) return null;
+
+                const newEdge = {
+                    id: this.generateId('edge'),
+                    sourceId, targetId,
+                    label: '', style: 'solid', arrow: 'forward',
+                    properties: []
+                };
+                this.edges.push(newEdge);
+                this.save();
+                return newEdge;
+            }
+
+            updateEdge(id, updates) {
+                const edge = this.edges.find(e => e.id === id);
+                if (edge) { Object.assign(edge, updates); this.save(); }
+            }
+
+            deleteEdge(id) {
+                const sheet = this.activeSheet;
+                sheet.edges = sheet.edges.filter(e => e.id !== id);
+                if (this.selectedEdgeId === id) this.selectedEdgeId = null;
+                this.save();
+            }
+            
+            clearGraph() {
+                // Clears active sheet only? Or factory reset?
+                // Let's make it clear active sheet
+                const sheet = this.activeSheet;
+                sheet.nodes = [];
+                sheet.edges = [];
+                // sheet.settings? Keep settings.
+                this.selectedNodeId = null;
+                this.selectedEdgeId = null;
+                this.save();
+            }
+
+            updateSettings(kv) {
+                // kv is like { diagramType: '...' }
+                const sheet = this.activeSheet;
+                Object.assign(sheet, kv);
+                this.save();
+            }
+        }
+
+        const store = new GMLStore();
+
+        // --- Mermaid Generator ---
+        function generateMermaidCode(graph) {
+            const { nodes, edges, settings } = graph;
+            if (nodes.length === 0) return `graph ${settings.direction}\n    A[Add nodes to get started]`;
+
+            // Handle Syntax Differences
+            let code = ``;
+            const type = settings.diagramType || 'graph';
+            
+            if (type === 'graph') {
+                code = `graph ${settings.direction}\n`;
+                // Nodes
+                nodes.forEach(n => {
+                    const l = (n.label || n.id).replace(/["()]/g, ''); // Sanitization
+                    let syntax = `${n.id}[${l}]`;
+                    if (n.shape === 'rounded') syntax = `${n.id}(${l})`;
+                    if (n.shape === 'circle') syntax = `${n.id}((${l}))`;
+                    if (n.shape === 'diamond') syntax = `${n.id}{${l}}`;
+                    if (n.shape === 'asymmetric') syntax = `${n.id}>${l}]`;
+                    if (n.shape === 'cylinder') syntax = `${n.id}[(${l})]`;
+                    if (n.shape === 'cloud') syntax = `${n.id}((${l}))`; // Cloud approx
+                    code += `    ${syntax}\n`;
+                });
+                // Styles
+                nodes.forEach(n => {
+                    // Always output style if color is present, defaulting text color to black/dark if not specified
+                    const txtColor = n.textColor || '#1a1a1a';
+                    // If properties exist in future for stroke, use them. Default stroke #333.
+                    code += `    style ${n.id} fill:${n.color},stroke:#333,stroke-width:2px,color:${txtColor}\n`;
+                });
+                // Edges
+                edges.forEach(e => {
+                    let arrow = '-->'; // default solid, forward
+                    
+                    // 1. Determine base line style
+                    if (e.style === 'dotted') arrow = '-.->';
+                    if (e.style === 'thick') arrow = '==>';
+                    
+                    // 2. Handle Arrow heads
+                    if (e.arrow === 'none') {
+                         // Must satisfy mermaid link syntax (---, -.-, ===)
+                         if (e.style === 'dotted') arrow = '-.-';
+                         else if (e.style === 'thick') arrow = '===';
+                         else arrow = '---'; // solid
+                    } else if (e.arrow === 'backward') {
+                        // <--, <.-, <==
+                        if (e.style === 'dotted') arrow = '<.-'; // Mermaid specific? or <.-. ? Let's stick to simple
+                        // Actually Mermaid uses .- for dotted.
+                        // Correct dotted backward: <.-
+                        // But simpliest replacement logic:
+                        arrow = arrow.replace(/^/, '<').replace(/>$/, ''); 
+                        // --> becomes <--, -.-> becomes <-.- (invalid?), ==> becomes <==
+                        // Fix for dotted: -.-> is default. backward: <-.-
+                    } else if (e.arrow === 'both') {
+                        arrow = arrow.replace(/^/, '<'); // <-->
+                    }
+
+                    let label = e.label ? `|${e.label}|` : '';
+                    code += `    ${e.sourceId} ${arrow} ${label} ${e.targetId}\n`;
+                });
+            } else if (type === 'architecture-beta') {
+                code = `architecture-beta\n`;
+                // 1. Groups
+                const groups = nodes.filter(n => n.archType === 'group');
+                const services = nodes.filter(n => n.archType !== 'group' && n.archType !== 'junction');
+                const junctions = nodes.filter(n => n.archType === 'junction');
+
+                // Helper to get formatted ID helper
+                const getIcon = (n) => n.icon ? `(${n.icon})` : ``;
+
+                groups.forEach(g => {
+                    let line = `    group ${g.id}${getIcon(g)}[${g.label}]`;
+                    if (g.parentId) line += ` in ${g.parentId}`;
+                    code += line + `\n`;
+                });
+
+                // 2. Services
+                services.forEach(s => {
+                     // Default icon if missing
+                     const icon = s.icon ? `(${s.icon})` : `(server)`;
+                     let line = `    service ${s.id}${icon}[${s.label}]`;
+                     if (s.parentId) line += ` in ${s.parentId}`;
+                     code += line + `\n`;
+                });
+
+                // 3. Junctions
+                junctions.forEach(j => {
+                    let line = `    junction ${j.id}`;
+                    if (j.parentId) line += ` in ${j.parentId}`;
+                    code += line + `\n`;
+                });
+
+                // 4. Edges
+                edges.forEach(e => {
+                    // architecture edges: service:R -- L:service
+                    // Simplistic mapping: default to Right to Left if no specific info, 
+                    // logical layout is harder. 
+                    // We'll use R -- L for now as a default flow
+                    code += `    ${e.sourceId}:R -- L:${e.targetId}\n`;
+                });
+
+            } else if (type === 'classDiagram') {
+                code = `classDiagram\n    direction ${settings.direction}\n`;
+                nodes.forEach(n => {
+                    code += `    class ${n.label.replace(/\s+/g,'_')} {\n`;
+                    if(n.properties) {
+                        n.properties.forEach(p => {
+                            code += `        ${p.key}: ${p.value}\n`;
+                        });
+                    }
+                    code += `    }\n`;
+                });
+                edges.forEach(e => {
+                    const sNode = nodes.find(n => n.id === e.sourceId);
+                    const tNode = nodes.find(n => n.id === e.targetId);
+                    if(sNode && tNode) {
+                        const s = sNode.label.replace(/\s+/g,'_');
+                        const t = tNode.label.replace(/\s+/g,'_');
+                        code += `    ${s} --|> ${t} : ${e.label}\n`;
+                    }
+                });
+            } else {
+                 // Fallback to simple
+                 code = `graph ${settings.direction}\n`;
+                 nodes.forEach(n => code += `    ${n.id}[${n.label}]\n`);
+            }
+            return code;
+        }
+
+        // --- Application Main ---
+        const app = {
+            zoom: { scale: 1, x: 0, y: 0, isDragging: false, startX: 0, startY: 0 },
+
+            init() {
+                console.log('[DEBUG] App initializing...');
+                try {
+                    mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+                    console.log('[DEBUG] Mermaid initialized');
+                } catch (e) {
+                    console.error("Mermaid initialization failed", e);
+                }
+                
+                // Switch to Editor tab immediately to ensure visibility
+                this.switchTab('editor');
+                this.setupEventListeners();
+                this.setupZoomPan();
+                
+                // Global Shortcuts
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') this.closeModals();
+                });
+
+                console.log('[DEBUG] App initialization complete');
+            },
+
+            setupEventListeners() {
+                // ...
+            },
+
+            setupZoomPan() {
+                const viewport = document.getElementById('editor-viewport');
+                const content = document.getElementById('editor-content');
+
+                viewport.addEventListener('wheel', (e) => {
+                    if (e.ctrlKey || e.metaKey) {
+                        e.preventDefault();
+                        const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                        this.applyZoom(this.zoom.scale * delta);
+                    }
+                });
+
+                viewport.addEventListener('mousedown', (e) => {
+                    // Only pan if clicking background (viewport) or SVG background
+                    if (e.target.closest('.hud-controls') || e.target.closest('.toolbar')) return;
+                    
+                    this.zoom.isDragging = true;
+                    this.zoom.startX = e.clientX - this.zoom.x;
+                    this.zoom.startY = e.clientY - this.zoom.y;
+                    viewport.style.cursor = 'grabbing';
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!this.zoom.isDragging) return;
+                    e.preventDefault();
+                    this.zoom.x = e.clientX - this.zoom.startX;
+                    this.zoom.y = e.clientY - this.zoom.startY;
+                    this.updateTransform();
+                });
+
+                window.addEventListener('mouseup', () => {
+                    this.zoom.isDragging = false;
+                    viewport.style.cursor = 'grab';
+                });
+            },
+
+            applyZoom(newScale) {
+                this.zoom.scale = Math.max(0.1, Math.min(5, newScale));
+                this.updateTransform();
+            },
+
+            zoomIn() { this.applyZoom(this.zoom.scale * 1.2); },
+            zoomOut() { this.applyZoom(this.zoom.scale * 0.8); },
+            resetZoom() { 
+                this.zoom.scale = 1; 
+                this.zoom.x = 0; 
+                this.zoom.y = 0; 
+                this.updateTransform(); 
+            },
+
+            updateTransform() {
+                const content = document.getElementById('editor-content');
+                if (content) {
+                    content.style.transform = `translate(${this.zoom.x}px, ${this.zoom.y}px) scale(${this.zoom.scale})`;
+                }
+            },
+            
+            // --- Export ---
+            downloadSVG() {
+                const svgContent = document.querySelector('#editor-content svg');
+                if (!svgContent) return;
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgContent);
+                // Add name spaces.
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "diagram.svg";
+                a.click();
+            },
+
+            downloadPNG() {
+                const svg = document.querySelector('#editor-content svg');
+                if (!svg) return;
+                
+                const serializer = new XMLSerializer();
+                const svgData = serializer.serializeToString(svg);
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+                const img = new Image();
+                
+                // Get SVG Dimensions
+                const bbox = svg.getBoundingClientRect();
+                // Scale up for better resolution
+                const scale = 2;
+                canvas.width = bbox.width * scale;
+                canvas.height = bbox.height * scale;
+                
+                img.onload = () => {
+                   ctx.scale(scale, scale);
+                   ctx.fillStyle = "white";
+                   ctx.fillRect(0, 0, canvas.width/scale, canvas.height/scale);
+                   ctx.drawImage(img, 0, 0);
+                   const png = canvas.toDataURL("image/png");
+                   const a = document.createElement('a');
+                   a.href = png;
+                   a.download = "diagram.png";
+                   a.click();
+                };
+                img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgData)));
+            },
+
+            openNewNodeModal() {
+                // Create a temporary new node
+                const newNode = store.addNode(100, 100, 'New Node');
+                this.openNodeModal(newNode.id);
+            },
+
+            openNewEdgeModal() {
+                if (store.nodes.length < 2) {
+                    alert('Please create at least 2 nodes before adding an edge.');
+                    return;
+                }
+                // Don't create yet, just open modal in new mode
+                store.selectedEdgeId = null; 
+                this.updateEdgeModalUI(null);
+            },
+
+            // ... (rest of renderEditor is okay) ...
+
+            updateEdgeModalUI(edgeId) {
+                 const edge = edgeId ? store.edges.find(e => e.id === edgeId) : { label: '', style: 'solid', arrow: 'forward', sourceId: store.nodes[0] ? store.nodes[0].id : '', targetId: store.nodes[1] ? store.nodes[1].id : '' };
+                 
+                 // Safety if no nodes
+                 if (!store.nodes.length) return;
+
+                 document.getElementById('edge-label').value = edge.label;
+                 document.getElementById('edge-style').value = edge.style;
+                 document.getElementById('edge-arrow').value = edge.arrow;
+
+                 const sourceSelect = document.getElementById('edge-source');
+                 const targetSelect = document.getElementById('edge-target');
+                 sourceSelect.innerHTML = '';
+                 targetSelect.innerHTML = '';
+                
+                 store.nodes.forEach(n => {
+                    const optS = document.createElement('option');
+                    optS.value = n.id;
+                    optS.text = n.label || n.id;
+                    if(n.id === edge.sourceId) optS.selected = true;
+                    sourceSelect.appendChild(optS);
+
+                    const optT = document.createElement('option');
+                    optT.value = n.id;
+                    optT.text = n.label || n.id;
+                    if(n.id === edge.targetId) optT.selected = true;
+                    targetSelect.appendChild(optT);
+                 });
+                 
+                 document.getElementById('edge-modal').style.display = 'flex';
+            },
+
+            async renderEditor() {
+                const graphData = { nodes: store.nodes, edges: store.edges, settings: store.settings };
+                const code = generateMermaidCode(graphData);
+                const output = document.getElementById('editor-content');
+                // output.innerHTML = 'Loading diagram...'; // Flickeers too much on refresh
+                try {
+                    // Unique ID to force re-render
+                    const id = 'mermaid-' + Date.now();
+                    const { svg } = await mermaid.render(id, code);
+                    output.innerHTML = svg;
+                    // Reset sizing to allow pan/zoom details
+                    output.firstChild.style.maxWidth = ''; // remove restriction
+                    output.firstChild.style.height = '';
+                    
+                    this.attachEditorClickHandlers();
+                } catch (e) {
+                    output.innerHTML = `<div style="color:red">Mermaid Error: ${e.message}<pre>${code}</pre></div>`;
+                }
+            },
+
+            attachEditorClickHandlers() {
+                const svg = document.querySelector('#editor-content svg');
+                if (!start) var start = null; 
+                if (!svg) return;
+
+                // Nodes: Robust detection for various diagram types
+                // We scan all groups with IDs (Flowcharts, Architecture, etc.)
+                const processedNodes = new Set();
+                
+                svg.querySelectorAll('g[id], .node').forEach(el => {
+                    // Skip if edge
+                    if (el.classList.contains('edgePath') || el.classList.contains('edge-thickness-normal')) return;
+
+                    const nodeId = this.extractNodeIdFromSVG(el);
+                    if (nodeId && !processedNodes.has(nodeId)) {
+                        processedNodes.add(nodeId); // Avoid attaching multiple times for same logical node
+                        el.style.cursor = 'pointer';
+                        el.addEventListener('dblclick', (e) => {
+                            e.stopPropagation();
+                            document.getElementById('main-menu').classList.remove('show');
+                            this.openNodeModal(nodeId);
+                        });
+                    }
+                });
+
+                // Edges
+                // Mermaid edges usually have classes like 'edgePath LS-node_1 LE-node_2' or ids
+                svg.querySelectorAll('.edgePath, .edge-thickness-normal').forEach(edgeEl => {
+                    edgeEl.style.cursor = 'pointer';
+                    edgeEl.addEventListener('dblclick', (e) => {
+                        e.stopPropagation();
+                        document.getElementById('main-menu').classList.remove('show');
+                        
+                        const edgeId = this.extractEdgeIdFromSVG(edgeEl);
+                        if (edgeId) {
+                            console.log('[DEBUG] Double-clicked edge:', edgeId);
+                            this.openEdgeModal(edgeId);
+                        } else {
+                            console.log('[DEBUG] Could not identify edge from element', edgeEl);
+                        }
+                    });
+                });
+            },
+
+            extractNodeIdFromSVG(element) {
+                // ... (previous logic) ...
+                const id = element.id || element.getAttribute('data-id');
+                if (id) {
+                    const match = id.match(/flowchart-(node_\w+)-/); // mermaid sometimes appends more text
+                    if (match) return match[1];
+                     // Fallback: check if id contains our node ID key
+                    const node = store.nodes.find(n => id.includes(n.id));
+                    return node ? node.id : null;
+                }
+                // Try classList
+                const classes = element.getAttribute('class') || '';
+                 const node = store.nodes.find(n => classes.includes(n.id));
+                 if(node) return node.id;
+                 
+                return null;
+            },
+
+            extractEdgeIdFromSVG(element) {
+                // Method 1: Check ID attribute (Common in Flowcharts)
+                // Format usually: L_<source>_<target>_<index>
+                if (element.id && element.id.startsWith('L_')) {
+                    const edge = store.edges.find(e => 
+                        element.id.includes(e.sourceId) && element.id.includes(e.targetId)
+                    );
+                    if (edge) return edge.id;
+                }
+
+                // Method 2: Mermaid classes pattern: LS-<source> LE-<target>
+                // We need to look at the classes of the element OR its parent/grandparent
+                let classes = element.getAttribute('class') || '';
+                
+                // Sometimes the class is on the Path, sometimes on the Group
+                // Walk up a bit
+                let current = element;
+                let sourceId = null;
+                let targetId = null;
+
+                // Search up to 3 levels for LS/LE classes
+                for(let i=0; i<3; i++) {
+                    if(!current) break;
+                    const cls = current.getAttribute('class') || '';
+                    if(cls.includes('LS-') && cls.includes('LE-')) {
+                        classes = cls;
+                        break;
+                    }
+                    current = current.parentElement;
+                }
+
+                if (classes) {
+                    // Extract IDs. format: LS-node_xyz LE-node_abc
+                    // Regex is tricky because classes are space separated
+                    const parts = classes.split(' ');
+                    parts.forEach(p => {
+                        if (p.startsWith('LS-')) sourceId = p.replace('LS-', '');
+                        if (p.startsWith('LE-')) targetId = p.replace('LE-', '');
+                    });
+                }
+                
+                if (sourceId && targetId) {
+                    // Verify IDs exist in our store (clean up potential extras from mermaid)
+                    // Mermaid might change ID slightly? No, usually it respects the node ID.
+                    const edge = store.edges.find(e => e.sourceId === sourceId && e.targetId === targetId);
+                    return edge ? edge.id : null;
+                }
+                return null;
+            },
+
+            // --- Modal Logic ---
+            handleColorSelect() {
+                const select = document.getElementById('node-color');
+                const picker = document.getElementById('node-color-picker');
+                if (select.value === 'custom') {
+                    picker.style.display = 'block';
+                } else {
+                    picker.style.display = 'none';
+                }
+            },
+
+            handleColorPicker() {
+                // Keep select on custom
+                document.getElementById('node-color').value = 'custom';
+            },
+
+            openNodeModal(id) {
+                const node = store.nodes.find(n => n.id === id);
+                if(!node) return;
+                store.selectedNodeId = id; 
+                store.selectedEdgeId = null; // Clear edge selection
+                
+                document.getElementById('node-label').value = node.label;
+                document.getElementById('node-shape').value = node.shape;
+                
+                // Color Logic
+                const colorSelect = document.getElementById('node-color');
+                const colorPicker = document.getElementById('node-color-picker');
+                
+                // Check if color is in options
+                let isPreset = false;
+                for (let opt of colorSelect.options) {
+                    if (opt.value === node.color) {
+                        isPreset = true;
+                        break;
+                    }
+                }
+
+                if (isPreset) {
+                    colorSelect.value = node.color;
+                    colorPicker.style.display = 'none';
+                    colorPicker.value = '#ffffff'; // Default for picker if hidden
+                } else {
+                    colorSelect.value = 'custom';
+                    colorPicker.value = node.color || '#ffffff';
+                    colorPicker.style.display = 'block';
+                }
+                
+                // Advanced Architecture Fields
+                document.getElementById('node-arch-type').value = node.archType || 'service';
+                document.getElementById('node-icon').value = node.icon || '';
+                
+                // Populate Parent Group Dropdown
+                const groupSelect = document.getElementById('node-parent-group');
+                groupSelect.innerHTML = '<option value="">(None)</option>';
+                store.nodes
+                    .filter(n => n.id !== id && n.archType === 'group')
+                    .forEach(g => {
+                        const opt = document.createElement('option');
+                        opt.value = g.id;
+                        opt.text = g.label;
+                        if (node.parentId === g.id) opt.selected = true;
+                        groupSelect.appendChild(opt);
+                    });
+
+
+                // Properties
+                const table = document.getElementById('node-props-table');
+                table.innerHTML = `<tr><th style="width:40%">Key</th><th>Value</th><th style="width:30px"></th></tr>`;
+                (node.properties || []).forEach((prop, idx) => {
+                    const row = table.insertRow();
+                    row.innerHTML = `
+                        <td><input type="text" value="${prop.key}" data-idx="${idx}" class="prop-key"></td>
+                        <td><input type="text" value="${prop.value}" data-idx="${idx}" class="prop-val"></td>
+                        <td><button class="btn btn-ghost btn-danger btn-sm" onclick="app.removeNodeProp(${idx})">×</button></td>
+                    `;
+                });
+
+                document.getElementById('node-modal').style.display = 'flex';
+            },
+
+            addNodeProp() {
+                const node = store.nodes.find(n => n.id === store.selectedNodeId);
+                if(!node.properties) node.properties = [];
+                node.properties.push({ key: '', value: '' });
+                store.save(); // save state intermediate
+                this.openNodeModal(store.selectedNodeId); // refresh (lazy)
+            },
+
+            removeNodeProp(idx) {
+                const node = store.nodes.find(n => n.id === store.selectedNodeId);
+                node.properties.splice(idx, 1);
+                store.save();
+                this.openNodeModal(store.selectedNodeId);
+            },
+
+            saveNode() {
+                if(!store.selectedNodeId) return;
+                const label = document.getElementById('node-label').value;
+                const shape = document.getElementById('node-shape').value;
+                
+                let color = document.getElementById('node-color').value;
+                if (color === 'custom') {
+                    color = document.getElementById('node-color-picker').value;
+                }
+                
+                // Architecture fields
+                const archType = document.getElementById('node-arch-type').value;
+                const icon = document.getElementById('node-icon').value;
+                const parentId = document.getElementById('node-parent-group').value;
+
+                // Collect props
+                const keys = document.querySelectorAll('.prop-key');
+                const vals = document.querySelectorAll('.prop-val');
+                const properties = [];
+                keys.forEach((k, i) => {
+                    if(k.value.trim()) properties.push({ key: k.value, value: vals[i].value });
+                });
+
+                store.updateNode(store.selectedNodeId, { label, shape, color, properties, archType, icon, parentId });
+                this.closeModals();
+            },
+
+            openEdgeModal(id) {
+                store.selectedEdgeId = id;
+                store.selectedNodeId = null;
+                this.updateEdgeModalUI(id);
+            },
+
+            saveEdge() {
+                const label = document.getElementById('edge-label').value;
+                const sourceId = document.getElementById('edge-source').value;
+                const targetId = document.getElementById('edge-target').value;
+                const style = document.getElementById('edge-style').value;
+                const arrow = document.getElementById('edge-arrow').value;
+
+                if (store.selectedEdgeId) {
+                    // Update
+                    store.updateEdge(store.selectedEdgeId, { label, sourceId, targetId, style, arrow });
+                } else {
+                    // Create New
+                    const newEdge = store.addEdge(sourceId, targetId);
+                    if (!newEdge) {
+                       alert('Edge already exists between these nodes (or inverted).');
+                       return;
+                    }
+                    store.updateEdge(newEdge.id, { label, style, arrow }); // Apply attributes
+                }
+                this.closeModals();
+            },
+
+            deleteSelectedNode() { 
+                if(store.selectedNodeId) { 
+                    if(confirm("Are you sure you want to delete this node?\n\nWarning: All connected edges will also be deleted.")) {
+                        store.deleteNode(store.selectedNodeId); 
+                        this.closeModals(); 
+                    }
+                } 
+            },
+            deleteSelectedEdge() { if(store.selectedEdgeId) { store.deleteEdge(store.selectedEdgeId); this.closeModals(); } },
+            
+            // Cycle Objects
+            prevObject() {
+                if(store.selectedNodeId) {
+                    const idx = store.nodes.findIndex(n => n.id === store.selectedNodeId);
+                    const prev = store.nodes[idx - 1] || store.nodes[store.nodes.length - 1];
+                    this.openNodeModal(prev.id);
+                } else if (store.selectedEdgeId) {
+                    if (store.edges.length === 0) return;
+                    const idx = store.edges.findIndex(e => e.id === store.selectedEdgeId);
+                    const prev = store.edges[idx - 1 < 0 ? store.edges.length - 1 : idx - 1];
+                    this.openEdgeModal(prev.id);
+                }
+            },
+            nextObject() {
+                if(store.selectedNodeId) {
+                    const idx = store.nodes.findIndex(n => n.id === store.selectedNodeId);
+                    const next = store.nodes[idx + 1] || store.nodes[0];
+                    this.openNodeModal(next.id);
+                } else if (store.selectedEdgeId) {
+                    if (store.edges.length === 0) return;
+                    const idx = store.edges.findIndex(e => e.id === store.selectedEdgeId);
+                    const next = store.edges[idx + 1] || store.edges[0];
+                    this.openEdgeModal(next.id);
+                }
+            },
+
+            // --- Settings & Menus ---
+            openSettings() { 
+                document.getElementById('main-menu').classList.remove('show');
+                document.getElementById('setting-type').value = store.settings.diagramType || 'graph';
+                document.getElementById('setting-dir').value = store.settings.direction || 'TB';
+                document.getElementById('settings-modal').style.display = 'flex';
+            },
+            
+            saveSettings() {
+                store.updateSettings({
+                    diagramType: document.getElementById('setting-type').value,
+                    direction: document.getElementById('setting-dir').value
+                });
+            },
+
+            closeModals() { 
+                document.querySelectorAll('.modal-overlay').forEach(e => e.style.display = 'none'); 
+                document.getElementById('main-menu').classList.remove('show');
+            },
+
+
+             // --- Import/Export ---
+            exportGraph() {
+                 document.getElementById('main-menu').classList.remove('show');
+                 // Include version in export
+                 const exportData = { ...store.state, version: "1.0.0" };
+                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData));
+                 const dlAnchorElem = document.createElement('a');
+                 dlAnchorElem.setAttribute("href", dataStr);
+                 dlAnchorElem.setAttribute("download", "gml_project.json");
+                 dlAnchorElem.click();
+            },
+            
+            importGraph(input) {
+                const file = input.files[0];
+                if(file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            store.state = data;
+                            
+                            // Check for migration
+                             if(!store.state.sheets && (store.state.nodes || store.state.edges)) {
+                                 store.state = {
+                                    activeSheetId: 'imported',
+                                    sheets: [{
+                                        id: 'imported',
+                                        name: 'Imported Diagram',
+                                        nodes: store.state.nodes || [],
+                                        edges: store.state.edges || [],
+                                        diagramType: store.state.settings?.diagramType || 'graph',
+                                        direction: store.state.settings?.direction || 'TB'
+                                    }]
+                                };
+                            } else if (!store.state.sheets) {
+                                // Default blank
+                                store.state = { nodes: [], edges: [], settings: DEFAULT_SETTINGS }; // Will trigger migration on load?
+                                // Actually, we should set valid state.
+                                store.state = {
+                                    activeSheetId: 's1',
+                                    sheets: [{ id: 's1', name: 'Main', nodes: [], edges: [], diagramType: 'graph', direction: 'TB' }]
+                                };
+                            }
+                            
+                            store.save();
+                            window.location.reload(); 
+                        } catch(err) { alert('Invalid JSON Project'); console.error(err); }
+                    };
+                    reader.readAsText(file);
+                }
+            },
+            
+            clearGraph() { if(confirm("Clear local storage?")) { store.clearGraph(); window.location.reload(); } },
+
+            // --- Rendering ---
+            switchTab(tab) {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.view-pane').forEach(c => c.classList.remove('active'));
+                
+                // Find button by text roughly
+                const btns = Array.from(document.querySelectorAll('.tab-btn'));
+                if (tab === 'editor') btns[0].classList.add('active');
+                if (tab === 'list') btns[1].classList.add('active');
+                if (tab === 'code') btns[2].classList.add('active');
+
+                document.getElementById(`${tab}-tab`).classList.add('active');
+
+                // Render content for the selected tab
+                this.render();
+            },
+
+            refreshCode() {
+                 const graphData = { nodes: store.nodes, edges: store.edges, settings: store.settings };
+                 document.getElementById('code-view').textContent = generateMermaidCode(graphData);
+            },
+
+            renderList() {
+                 const container = document.getElementById('objects-table-container');
+                 let html = `<table class="data-table"><thead><tr><th>ID</th><th>Type</th><th>Label</th><th>Properties</th><th>Actions</th></tr></thead><tbody>`;
+                 
+                 store.nodes.forEach(n => {
+                     html += `<tr>
+                        <td>${n.id}</td>
+                        <td>Node (${n.shape})</td>
+                        <td>${n.label}</td>
+                        <td>${(n.properties||[]).map(p=>`${p.key}:${p.value}`).join(', ')}</td>
+                        <td>
+                            <button class="btn btn-sm btn-ghost" onclick="app.openNodeModal('${n.id}')">Edit</button>
+                            <button class="btn btn-sm btn-ghost" style="color:var(--destructive)" onclick="if(confirm('Delete?')) app.deleteNodeAndRefresh('${n.id}')">Delete</button>
+                        </td>
+                     </tr>`;
+                 });
+                 store.edges.forEach(e => {
+                     html += `<tr>
+                        <td>${e.id}</td>
+                        <td>Edge</td>
+                        <td>${e.label || '-'}</td>
+                        <td>From: ${e.sourceId} To: ${e.targetId}</td>
+                        <td>
+                            <button class="btn btn-sm btn-ghost" onclick="app.openEdgeModal('${e.id}')">Edit</button>
+                            <button class="btn btn-sm btn-ghost" style="color:var(--destructive)" onclick="if(confirm('Delete?')) app.deleteEdgeAndRefresh('${e.id}')">Delete</button>
+                        </td>
+                     </tr>`;
+                 });
+                 html += `</tbody></table>`;
+                 container.innerHTML = html;
+            },
+
+            deleteNodeAndRefresh(id) {
+                store.deleteNode(id);
+                this.renderList(); // Re-render the list immediately
+            },
+
+            deleteEdgeAndRefresh(id) {
+                store.deleteEdge(id);
+                this.renderList();
+            },
+
+            // --- Tabs / Sheets ---
+            renderTabs() {
+                const bar = document.getElementById('sheets-bar');
+                if(!bar) return;
+                
+                let html = '';
+                store.state.sheets.forEach(s => {
+                    const isActive = s.id === store.state.activeSheetId;
+                    
+                    // Style
+                    const bg = isActive ? 'var(--background)' : 'transparent';
+                    const borderCheck = isActive ? '2px solid var(--primary)' : '2px solid transparent';
+                    const opacity = isActive ? '1' : '0.7';
+                    const weight = isActive ? '600' : '400';
+
+                    // Delete Button (only if > 1 sheet)
+                    const deleteBtn = store.state.sheets.length > 1 
+                        ? `<span onclick="event.stopPropagation(); app.deleteSheet('${s.id}')" title="Delete Sheet" style="margin-left:0.5rem; font-size:1rem; cursor:pointer; opacity:0.5; color:var(--muted-foreground);">&times;</span>` 
+                        : '';
+
+                    html += `
+                    <div style="display:flex; align-items:center; background:${bg}; border-bottom:${borderCheck}; opacity:${opacity}; border-radius:4px 4px 0 0; padding:0.25rem 0.75rem; cursor:pointer;" 
+                         onclick="app.switchSheet('${s.id}')"
+                         ondblclick="app.renameSheet('${s.id}')"
+                         title="Double click to rename">
+                        <span style="font-size:0.8rem; font-weight:${weight}; white-space:nowrap;">${s.name}</span>
+                        ${deleteBtn}
+                    </div>`;
+                });
+                // Add New Sheet button
+                html += `<button onclick="app.addNewSheet()" title="New Sheet" style="border:none; background:transparent; cursor:pointer; opacity:0.5; padding:0 0.5rem; font-size:1.2rem; line-height:1;">+</button>`;
+                bar.innerHTML = html;
+            },
+            
+            addNewSheet() {
+                const name = prompt("Sheet Name:", "Sheet " + (store.state.sheets.length + 1));
+                if(name) store.addSheet(name);
+            },
+            
+            renameSheet(id) {
+                const sheet = store.state.sheets.find(s => s.id === id);
+                if (!sheet) return;
+                const newName = prompt("Rename Sheet:", sheet.name);
+                if (newName && newName.trim()) {
+                   store.renameSheet(id, newName.trim());
+                }
+            },
+
+            deleteSheet(id) {
+                const sheet = store.state.sheets.find(s => s.id === id);
+                if(confirm(`Are you sure you want to delete sheet "${sheet.name}"?`)) {
+                    store.deleteSheet(id);
+                }
+            },
+            
+            switchSheet(id) {
+                store.switchSheet(id);
+            },
+
+            render() {
+                this.renderTabs();
+                const activeTab = document.querySelector('.tab-btn.active');
+                const tabName = activeTab ? activeTab.innerText.toLowerCase() : 'editor';
+
+                if (tabName === 'editor' || document.getElementById('editor-tab').classList.contains('active')) {
+                    this.renderEditor();
+                } else if (tabName === 'list' || document.getElementById('list-tab').classList.contains('active')) {
+                    this.renderList();
+                } else if (tabName === 'code' || document.getElementById('code-tab').classList.contains('active')) {
+                    this.refreshCode();
+                }
+            },
+
+            copyCodeToClipboard() {
+                const graphData = { nodes: store.nodes, edges: store.edges, settings: store.settings };
+                const code = generateMermaidCode(graphData);
+                navigator.clipboard.writeText(code).then(() => {
+                    const btn = document.querySelector('#code-tab .btn-secondary');
+                    const original = btn.innerHTML;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => btn.innerHTML = original, 2000);
+                }).catch(err => console.error('Failed to copy', err));
+            }
+        };
+
+        console.log('[DEBUG] Starting app initialization on DOMContentLoaded...');
+        window.addEventListener('DOMContentLoaded', () => {
+            console.log('[DEBUG] DOMContentLoaded fired, calling app.init()');
+            app.init();
+        });
+    </script>
+</body>
+</html>
